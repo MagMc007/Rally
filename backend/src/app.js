@@ -1,0 +1,99 @@
+import crypto from 'node:crypto';
+import express from 'express';
+import helmet from 'helmet';
+import cors from 'cors';
+import { env } from './config/env.js';
+import { logger } from './utils/logger.js';
+import { NotFoundError } from './utils/errors.js';
+import { errorHandler } from './middleware/error.js';
+import { healthRouter } from './routes/health.js';
+
+export const app = express();
+
+// 1. Security headers
+app.use(helmet());
+
+// 2. CORS configuration with allowlist
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // Allow requests with no origin (e.g. mobile apps, curl, server-to-server)
+      if (!origin) return callback(null, true);
+
+      if (
+        env.corsOriginsList.includes('*') ||
+        env.corsOriginsList.includes(origin) ||
+        env.NODE_ENV !== 'production'
+      ) {
+        return callback(null, true);
+      }
+
+      return callback(new Error(`Origin ${origin} not allowed by CORS`));
+    },
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id'],
+  })
+);
+
+// 3. Body parsing with rawBody capture for webhook signature verification (needed in M9)
+app.use(
+  express.json({
+    limit: '2mb',
+    verify: (req, res, buf) => {
+      req.rawBody = buf;
+    },
+  })
+);
+app.use(express.urlencoded({ extended: true, limit: '2mb' }));
+
+// 4. Request ID and correlation tracing middleware
+app.use((req, res, next) => {
+  req.id = req.headers['x-request-id'] || crypto.randomUUID();
+  res.setHeader('x-request-id', req.id);
+  next();
+});
+
+// 5. Request logging middleware
+app.use((req, res, next) => {
+  const start = Date.now();
+  res.on('finish', () => {
+    const duration = Date.now() - start;
+    logger.info(
+      {
+        reqId: req.id,
+        method: req.method,
+        url: req.originalUrl,
+        statusCode: res.statusCode,
+        duration: `${duration}ms`,
+      },
+      'Incoming Request'
+    );
+  });
+  next();
+});
+
+// 6. Routes
+app.use(healthRouter);
+
+// Root route
+app.get('/', (req, res) => {
+  res.status(200).json({
+    success: true,
+    data: {
+      name: 'Rally API',
+      version: '0.1.0',
+      milestone: 'M1 - Foundation',
+    },
+  });
+});
+
+// 7. 404 Route Not Found Handler
+app.use((req, res, next) => {
+  next(new NotFoundError(`Route ${req.method} ${req.originalUrl} not found`));
+});
+
+// 8. Global Error Handler (must be registered last)
+app.use(errorHandler);
+
+export default app;
