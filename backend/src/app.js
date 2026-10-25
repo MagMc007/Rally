@@ -8,6 +8,7 @@ import { NotFoundError } from './utils/errors.js';
 import { errorHandler } from './middleware/error.js';
 import { healthRouter } from './routes/health.js';
 import { authRouter } from './modules/auth/routes.js';
+import { usersRouter } from './modules/users/routes.js';
 
 export const app = express();
 
@@ -77,6 +78,7 @@ app.use((req, res, next) => {
 // 6. Routes
 app.use(healthRouter);
 app.use('/api/auth', authRouter);
+app.use('/api/users', usersRouter);
 
 // Root route
 app.get('/', (req, res) => {
