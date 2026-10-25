@@ -1,5 +1,5 @@
 import { supabase } from '../config/supabase.js';
-import { prisma } from '../database/client.js';
+import { usersRepository } from '../modules/users/repository.js';
 import { UnauthorizedError } from '../utils/errors.js';
 
 /**
@@ -27,9 +27,7 @@ function extractBearerToken(req) {
  * @returns {Promise<object>}
  */
 async function resolveApplicationUser(authUser) {
-  let user = await prisma.user.findUnique({
-    where: { id: authUser.id },
-  });
+  let user = await usersRepository.findById(authUser.id);
 
   if (!user) {
     const displayName =
@@ -37,14 +35,10 @@ async function resolveApplicationUser(authUser) {
       authUser.user_metadata?.name ||
       (authUser.email ? authUser.email.split('@')[0] : 'User');
 
-    user = await prisma.user.upsert({
-      where: { id: authUser.id },
-      create: {
-        id: authUser.id,
-        name: displayName,
-        role: 'USER',
-      },
-      update: {},
+    user = await usersRepository.upsertFromAuth({
+      id: authUser.id,
+      name: displayName,
+      role: 'USER',
     });
   }
 
