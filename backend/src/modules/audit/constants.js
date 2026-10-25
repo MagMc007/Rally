@@ -1,0 +1,13 @@
+export const AUDIT_ACTIONS = {
+  USER_ROLE_CHANGED: 'USER_ROLE_CHANGED',
+  USER_PROFILE_UPDATED: 'USER_PROFILE_UPDATED',
+};
+
+export const AUDIT_ENTITIES = {
+  USER: 'USER',
+};
+
+export default {
+  AUDIT_ACTIONS,
+  AUDIT_ENTITIES,
+};
