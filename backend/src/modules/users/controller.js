@@ -75,7 +75,7 @@ export async function updateRole(req, res, next) {
       req.user.id,
       req.params.id,
       req.body.role,
-      req.ip
+      req.auditContext?.ip || req.ip
     );
     res.status(200).json({
       success: true,
@@ -85,6 +85,7 @@ export async function updateRole(req, res, next) {
     next(error);
   }
 }
+
 
 export const usersController = {
   getMe,
