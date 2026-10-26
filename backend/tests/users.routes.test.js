@@ -3,6 +3,7 @@ import request from 'supertest';
 import { app } from '../src/app.js';
 import { supabase } from '../src/config/supabase.js';
 import { usersRepository } from '../src/modules/users/repository.js';
+import { audit } from '../src/modules/audit/service.js';
 
 describe('Users Routes Integration Tests', () => {
   const adminId = '11111111-1111-1111-1111-111111111111';
@@ -337,6 +338,8 @@ describe('Users Routes Integration Tests', () => {
         id: adminId,
         role: 'ADMIN',
       });
+
+      vi.spyOn(audit, 'log').mockResolvedValueOnce();
 
       vi.spyOn(usersRepository, 'updateRole').mockResolvedValueOnce({
         id: otherUserId,
