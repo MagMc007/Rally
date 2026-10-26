@@ -1,0 +1,122 @@
+import { supabase } from '../config/supabase.js';
+import { usersRepository } from '../modules/users/repository.js';
+import { UnauthorizedError } from '../utils/errors.js';
+
+/**
+ * Extracts bearer token from Authorization header.
+ * @param {import('express').Request} req
+ * @returns {string|null}
+ */
+function extractBearerToken(req) {
+  const authHeader = req.headers.authorization;
+  if (!authHeader) {
+    return null;
+  }
+
+  const parts = authHeader.trim().split(' ');
+  if (parts.length !== 2 || parts[0].toLowerCase() !== 'bearer') {
+    return null;
+  }
+
+  return parts[1];
+}
+
+/**
+ * Resolves user record from application database, running an upsert fallback if absent.
+ * @param {object} authUser
+ * @returns {Promise<object>}
+ */
+async function resolveApplicationUser(authUser) {
+  let user = await usersRepository.findById(authUser.id);
+
+  if (!user) {
+    const displayName =
+      authUser.user_metadata?.full_name ||
+      authUser.user_metadata?.name ||
+      (authUser.email ? authUser.email.split('@')[0] : 'User');
+
+    user = await usersRepository.upsertFromAuth({
+      id: authUser.id,
+      name: displayName,
+      role: 'USER',
+    });
+  }
+
+  return user;
+}
+
+/**
+ * Middleware that requires a valid Supabase authentication token.
+ * Attaches the authenticated user context to req.user.
+ */
+export async function requireAuth(req, res, next) {
+  try {
+    const token = extractBearerToken(req);
+
+    if (!token) {
+      throw new UnauthorizedError('Authentication token is missing or malformed');
+    }
+
+    const { data, error } = await supabase.auth.getUser(token);
+
+    if (error || !data?.user) {
+      throw new UnauthorizedError(error?.message || 'Invalid or expired authentication token');
+    }
+
+    const authUser = data.user;
+    const dbUser = await resolveApplicationUser(authUser);
+
+    req.user = {
+      id: dbUser.id,
+      email: authUser.email,
+      role: dbUser.role,
+      name: dbUser.name,
+      username: dbUser.username,
+    };
+
+    next();
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * Middleware that optionally resolves authentication if token is provided.
+ * If no token is provided, execution proceeds with req.user = null.
+ */
+export async function optionalAuth(req, res, next) {
+  try {
+    const token = extractBearerToken(req);
+
+    if (!token) {
+      req.user = null;
+      return next();
+    }
+
+    const { data, error } = await supabase.auth.getUser(token);
+
+    if (error || !data?.user) {
+      throw new UnauthorizedError(error?.message || 'Invalid or expired authentication token');
+    }
+
+    const authUser = data.user;
+    const dbUser = await resolveApplicationUser(authUser);
+
+    req.user = {
+      id: dbUser.id,
+      email: authUser.email,
+      role: dbUser.role,
+      name: dbUser.name,
+      username: dbUser.username,
+    };
+
+    next();
+  } catch (error) {
+    next(error);
+  }
+}
+
+export default {
+  requireAuth,
+  optionalAuth,
+};

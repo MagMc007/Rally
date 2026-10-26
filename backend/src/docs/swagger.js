@@ -1,0 +1,651 @@
+import swaggerUi from 'swagger-ui-express';
+
+export const swaggerSpec = {
+  openapi: '3.0.3',
+  info: {
+    title: 'Rally Event Management & Ticketing API',
+    version: '0.2.0',
+    description:
+      'Backend API for the Rally smart event management and ticketing platform. Built with Express, Prisma ORM, PostgreSQL, and Supabase Authentication.',
+    contact: {
+      name: 'Rally Engineering Team',
+      email: 'admin@rally.events',
+    },
+  },
+  servers: [
+    {
+      url: 'http://localhost:5000',
+      description: 'Local Development Server',
+    },
+  ],
+  tags: [
+    {
+      name: 'Auth',
+      description: 'Authentication and session verification endpoints',
+    },
+    {
+      name: 'Users',
+      description: 'User profile management and public directory projections',
+    },
+    {
+      name: 'Admin',
+      description: 'Administrative operations, role governance, and platform management',
+    },
+    {
+      name: 'System',
+      description: 'Health checks and platform diagnostics',
+    },
+  ],
+  paths: {
+    '/health': {
+      get: {
+        tags: ['System'],
+        summary: 'System health check and database ping',
+        description:
+          'Verifies service liveliness and active database connectivity via a raw query ping.',
+        responses: {
+          200: {
+            description: 'Service is healthy and database is connected',
+            content: {
+              'application/json': {
+                schema: {
+                  $ref: '#/components/schemas/HealthResponse',
+                },
+              },
+            },
+          },
+          503: {
+            description: 'Service unavailable or database unreachable',
+            content: {
+              'application/json': {
+                schema: {
+                  $ref: '#/components/schemas/ErrorEnvelope',
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/': {
+      get: {
+        tags: ['System'],
+        summary: 'API metadata and version information',
+        responses: {
+          200: {
+            description: 'API information',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    success: { type: 'boolean', example: true },
+                    data: {
+                      type: 'object',
+                      properties: {
+                        name: { type: 'string', example: 'Rally API' },
+                        version: { type: 'string', example: '0.1.0' },
+                        milestone: { type: 'string', example: 'M1 - Foundation' },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/auth/me': {
+      get: {
+        tags: ['Auth'],
+        summary: 'Current authenticated user profile',
+        description:
+          'Resolves the authenticated user from the Supabase Bearer token. Triggers an idempotent synchronization upsert into the application schema if the user row is missing.',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          200: {
+            description: 'Authenticated user profile retrieved successfully',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    success: { type: 'boolean', example: true },
+                    data: { $ref: '#/components/schemas/UserProfile' },
+                  },
+                },
+              },
+            },
+          },
+          401: {
+            description: 'Missing, malformed, or expired Bearer token',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/users/me': {
+      get: {
+        tags: ['Users'],
+        summary: 'Retrieve own profile',
+        description:
+          'Returns the full private profile of the currently authenticated user, including their verified email.',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          200: {
+            description: 'Profile retrieved successfully',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    success: { type: 'boolean', example: true },
+                    data: { $ref: '#/components/schemas/UserProfile' },
+                  },
+                },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+      patch: {
+        tags: ['Users'],
+        summary: 'Update own profile',
+        description:
+          'Updates display name and unique username. The username is validated to be 3–30 lowercase alphanumeric characters and checked for uniqueness.',
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/UpdateProfileRequest' },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: 'Profile updated successfully',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    success: { type: 'boolean', example: true },
+                    data: { $ref: '#/components/schemas/UserProfile' },
+                  },
+                },
+              },
+            },
+          },
+          400: {
+            description: 'Validation failed (e.g. invalid username regex or empty body)',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          409: {
+            description: 'Username is already taken by another account',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/users/{id}': {
+      get: {
+        tags: ['Users'],
+        summary: 'Get public user profile',
+        description:
+          'Retrieves a public user projection by UUID. Excludes email, internal metadata, and credentials.',
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            description: 'User primary key UUID',
+            schema: {
+              type: 'string',
+              format: 'uuid',
+              example: '33333333-3333-3333-3333-333333333333',
+            },
+          },
+        ],
+        responses: {
+          200: {
+            description: 'Public profile projection',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    success: { type: 'boolean', example: true },
+                    data: { $ref: '#/components/schemas/PublicUserProfile' },
+                  },
+                },
+              },
+            },
+          },
+          400: {
+            description: 'Invalid UUID format in URL parameter',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          404: {
+            description: 'User not found',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/users': {
+      get: {
+        tags: ['Admin'],
+        summary: 'List users with filters and pagination',
+        description:
+          'Administrative endpoint returning user accounts. Supports case-insensitive searching on name or username, role filtering, and standard pagination.',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: 'role',
+            in: 'query',
+            required: false,
+            description: 'Filter by role',
+            schema: {
+              type: 'string',
+              enum: ['USER', 'ORGANIZER', 'ADMIN'],
+            },
+          },
+          {
+            name: 'search',
+            in: 'query',
+            required: false,
+            description: 'Case-insensitive substring search for name or username',
+            schema: { type: 'string' },
+          },
+          {
+            name: 'page',
+            in: 'query',
+            required: false,
+            description: 'Page index (1-based)',
+            schema: { type: 'integer', default: 1, minimum: 1 },
+          },
+          {
+            name: 'limit',
+            in: 'query',
+            required: false,
+            description: 'Number of items per page',
+            schema: { type: 'integer', default: 20, minimum: 1, maximum: 100 },
+          },
+        ],
+        responses: {
+          200: {
+            description: 'Paginated user list',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    success: { type: 'boolean', example: true },
+                    data: {
+                      type: 'array',
+                      items: { $ref: '#/components/schemas/UserListItem' },
+                    },
+                    meta: { $ref: '#/components/schemas/PaginationMeta' },
+                  },
+                },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Access forbidden: Administrator privileges required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/users/{id}/role': {
+      patch: {
+        tags: ['Admin'],
+        summary: 'Change user role',
+        description:
+          'Updates the role of a target user. Executed within an atomic database transaction. Prevents demoting the last remaining active administrator (returns 409 Conflict). Generates an audit log.',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            description: 'Target user UUID',
+            schema: {
+              type: 'string',
+              format: 'uuid',
+              example: '44444444-4444-4444-4444-444444444444',
+            },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/UpdateRoleRequest' },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: 'User role updated successfully',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    success: { type: 'boolean', example: true },
+                    data: {
+                      type: 'object',
+                      properties: {
+                        id: { type: 'string', format: 'uuid' },
+                        name: { type: 'string' },
+                        username: { type: 'string', nullable: true },
+                        role: {
+                          type: 'string',
+                          enum: ['USER', 'ORGANIZER', 'ADMIN'],
+                        },
+                        updatedAt: { type: 'string', format: 'date-time' },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          400: {
+            description: 'Validation error (invalid UUID or role enum value)',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Access forbidden: Administrator privileges required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          404: {
+            description: 'Target user not found',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          409: {
+            description: 'Cannot demote the last remaining administrator',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+  components: {
+    securitySchemes: {
+      bearerAuth: {
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT',
+        description: 'Provide your Supabase JWT access token: Bearer <token>',
+      },
+    },
+    schemas: {
+      UserProfile: {
+        type: 'object',
+        properties: {
+          id: {
+            type: 'string',
+            format: 'uuid',
+            example: '33333333-3333-3333-3333-333333333333',
+          },
+          email: {
+            type: 'string',
+            format: 'email',
+            example: 'user@example.com',
+            nullable: true,
+          },
+          name: {
+            type: 'string',
+            example: 'Jane Doe',
+          },
+          username: {
+            type: 'string',
+            example: 'janedoe',
+            nullable: true,
+          },
+          role: {
+            type: 'string',
+            enum: ['USER', 'ORGANIZER', 'ADMIN'],
+            example: 'USER',
+          },
+          createdAt: {
+            type: 'string',
+            format: 'date-time',
+            example: '2026-01-01T00:00:00.000Z',
+          },
+          updatedAt: {
+            type: 'string',
+            format: 'date-time',
+            example: '2026-01-01T00:00:00.000Z',
+          },
+        },
+      },
+      PublicUserProfile: {
+        type: 'object',
+        description: 'Public profile projection excluding email and credentials',
+        properties: {
+          id: {
+            type: 'string',
+            format: 'uuid',
+            example: '33333333-3333-3333-3333-333333333333',
+          },
+          name: {
+            type: 'string',
+            example: 'Jane Doe',
+          },
+          username: {
+            type: 'string',
+            example: 'janedoe',
+            nullable: true,
+          },
+          role: {
+            type: 'string',
+            enum: ['USER', 'ORGANIZER', 'ADMIN'],
+            example: 'ORGANIZER',
+          },
+          createdAt: {
+            type: 'string',
+            format: 'date-time',
+            example: '2026-01-01T00:00:00.000Z',
+          },
+        },
+      },
+      UserListItem: {
+        type: 'object',
+        properties: {
+          id: {
+            type: 'string',
+            format: 'uuid',
+            example: '11111111-1111-1111-1111-111111111111',
+          },
+          name: { type: 'string', example: 'System Admin' },
+          username: { type: 'string', example: 'admin', nullable: true },
+          role: {
+            type: 'string',
+            enum: ['USER', 'ORGANIZER', 'ADMIN'],
+            example: 'ADMIN',
+          },
+          createdAt: { type: 'string', format: 'date-time' },
+          updatedAt: { type: 'string', format: 'date-time' },
+        },
+      },
+      UpdateProfileRequest: {
+        type: 'object',
+        properties: {
+          name: {
+            type: 'string',
+            minLength: 1,
+            maxLength: 255,
+            example: 'Jane Smith',
+          },
+          username: {
+            type: 'string',
+            minLength: 3,
+            maxLength: 30,
+            pattern: '^[a-z0-9_]+$',
+            example: 'janesmith',
+          },
+        },
+      },
+      UpdateRoleRequest: {
+        type: 'object',
+        required: ['role'],
+        properties: {
+          role: {
+            type: 'string',
+            enum: ['USER', 'ORGANIZER', 'ADMIN'],
+            example: 'ORGANIZER',
+          },
+        },
+      },
+      PaginationMeta: {
+        type: 'object',
+        properties: {
+          page: { type: 'integer', example: 1 },
+          limit: { type: 'integer', example: 20 },
+          total: { type: 'integer', example: 42 },
+          totalPages: { type: 'integer', example: 3 },
+          hasNext: { type: 'boolean', example: true },
+          hasPrev: { type: 'boolean', example: false },
+        },
+      },
+      HealthResponse: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: true },
+          data: {
+            type: 'object',
+            properties: {
+              status: { type: 'string', example: 'healthy' },
+              timestamp: { type: 'string', format: 'date-time' },
+              uptime: { type: 'number', example: 345.12 },
+              database: {
+                type: 'object',
+                properties: {
+                  status: { type: 'string', example: 'connected' },
+                  latency: { type: 'string', example: '3ms' },
+                },
+              },
+            },
+          },
+        },
+      },
+      ErrorEnvelope: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: false },
+          error: {
+            type: 'object',
+            properties: {
+              code: {
+                type: 'string',
+                example: 'VALIDATION_ERROR',
+              },
+              message: {
+                type: 'string',
+                example: 'Validation failed',
+              },
+              details: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    field: { type: 'string', example: 'username' },
+                    message: {
+                      type: 'string',
+                      example: 'Username must not exceed 30 characters',
+                    },
+                    code: { type: 'string', example: 'too_big' },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+};
+
+export { swaggerUi };
+export default {
+  swaggerSpec,
+  swaggerUi,
+};

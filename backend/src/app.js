@@ -7,6 +7,9 @@ import { logger } from './utils/logger.js';
 import { NotFoundError } from './utils/errors.js';
 import { errorHandler } from './middleware/error.js';
 import { healthRouter } from './routes/health.js';
+import { authRouter } from './modules/auth/routes.js';
+import { usersRouter } from './modules/users/routes.js';
+import { swaggerSpec, swaggerUi } from './docs/swagger.js';
 
 export const app = express();
 
@@ -75,6 +78,24 @@ app.use((req, res, next) => {
 
 // 6. Routes
 app.use(healthRouter);
+app.use('/api/auth', authRouter);
+app.use('/api/users', usersRouter);
+
+// Swagger Documentation
+app.get('/api-docs/json', (req, res) => {
+  res.setHeader('Content-Type', 'application/json');
+  res.send(swaggerSpec);
+});
+app.use(
+  '/api-docs',
+  (req, res, next) => {
+    res.removeHeader('Content-Security-Policy');
+    next();
+  },
+  swaggerUi.serve,
+  swaggerUi.setup(swaggerSpec)
+);
+app.use('/docs', (req, res) => res.redirect('/api-docs'));
 
 // Root route
 app.get('/', (req, res) => {
