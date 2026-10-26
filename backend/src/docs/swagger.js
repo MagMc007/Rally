@@ -4,7 +4,7 @@ export const swaggerSpec = {
   openapi: '3.0.3',
   info: {
     title: 'Rally Event Management & Ticketing API',
-    version: '0.2.0',
+    version: '0.3.0',
     description:
       'Backend API for the Rally smart event management and ticketing platform. Built with Express, Prisma ORM, PostgreSQL, and Supabase Authentication.',
     contact: {
@@ -637,6 +637,129 @@ export const swaggerSpec = {
                 },
               },
             },
+          },
+        },
+      },
+      AuditAction: {
+        type: 'string',
+        description: 'Auditable domain action identifier',
+        enum: [
+          'USER_ROLE_CHANGED',
+          'USER_PROFILE_UPDATED',
+          'ORGANIZER_APPLIED',
+          'ORGANIZER_APPROVED',
+          'ORGANIZER_REJECTED',
+          'EVENT_CREATED',
+          'EVENT_UPDATED',
+          'EVENT_DELETED',
+          'EVENT_PUBLISHED',
+          'EVENT_CANCELLED',
+          'EVENT_MODERATED',
+          'TICKET_TYPE_CREATED',
+          'TICKET_TYPE_UPDATED',
+          'TICKET_TYPE_DELETED',
+          'TICKET_CHECKED_IN',
+          'ORDER_CREATED',
+          'ORDER_CANCELLED',
+          'ORDER_EXPIRED',
+          'PAYMENT_SUCCEEDED',
+          'PAYMENT_FAILED',
+          'REFUND_REQUESTED',
+          'REFUND_APPROVED',
+          'REFUND_REJECTED',
+          'PLATFORM_FEE_CHANGED',
+        ],
+        example: 'USER_ROLE_CHANGED',
+      },
+      AuditEntityType: {
+        type: 'string',
+        description: 'Audited entity category',
+        enum: [
+          'USER',
+          'ORGANIZER_VERIFICATION',
+          'EVENT',
+          'TICKET_TYPE',
+          'ORDER',
+          'PAYMENT',
+          'TICKET',
+          'REFUND',
+          'PLATFORM_SETTINGS',
+        ],
+        example: 'USER',
+      },
+      AuditLog: {
+        type: 'object',
+        description: 'Immutable record of an administrative or critical domain action',
+        properties: {
+          id: {
+            type: 'string',
+            format: 'uuid',
+            example: 'a0000000-0000-0000-0000-000000000001',
+          },
+          userId: {
+            type: 'string',
+            format: 'uuid',
+            nullable: true,
+            description: 'Actor UUID who initiated the action, or null for system events',
+            example: '11111111-1111-1111-1111-111111111111',
+          },
+          action: {
+            $ref: '#/components/schemas/AuditAction',
+          },
+          entityType: {
+            $ref: '#/components/schemas/AuditEntityType',
+          },
+          entityId: {
+            type: 'string',
+            format: 'uuid',
+            description: 'Target entity UUID modified by the action',
+            example: '44444444-4444-4444-4444-444444444444',
+          },
+          metadata: {
+            type: 'object',
+            nullable: true,
+            description: 'Payload capturing before/after state representations',
+            example: {
+              before: { role: 'USER' },
+              after: { role: 'ORGANIZER' },
+            },
+          },
+          ipAddress: {
+            type: 'string',
+            nullable: true,
+            description: 'Client IP address originating the request',
+            example: '192.168.1.1',
+          },
+          createdAt: {
+            type: 'string',
+            format: 'date-time',
+            example: '2026-10-26T12:00:00.000Z',
+          },
+          user: {
+            type: 'object',
+            nullable: true,
+            description: 'Projection of the actor user',
+            properties: {
+              id: { type: 'string', format: 'uuid' },
+              name: { type: 'string' },
+              username: { type: 'string', nullable: true },
+              role: { type: 'string', enum: ['USER', 'ORGANIZER', 'ADMIN'] },
+            },
+          },
+        },
+      },
+      AuditLogListResponse: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: true },
+          data: {
+            type: 'array',
+            items: {
+              $ref: '#/components/schemas/AuditLog',
+            },
+          },
+          meta: {
+            $ref: '#/components/schemas/PaginationMeta',
           },
         },
       },
