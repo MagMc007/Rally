@@ -76,10 +76,20 @@ app.use((req, res, next) => {
   next();
 });
 
-// 6. Routes
+// 6. Audit context initialization middleware
+app.use((req, res, next) => {
+  req.auditContext = {
+    userId: null,
+    ip: req.ip || req.socket?.remoteAddress || null,
+  };
+  next();
+});
+
+// 7. Routes
 app.use(healthRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/users', usersRouter);
+
 
 // Swagger Documentation
 app.get('/api-docs/json', (req, res) => {

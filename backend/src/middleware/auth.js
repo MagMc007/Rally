@@ -74,6 +74,11 @@ export async function requireAuth(req, res, next) {
       username: dbUser.username,
     };
 
+    req.auditContext = {
+      userId: dbUser.id,
+      ip: req.auditContext?.ip || req.ip || req.socket?.remoteAddress || null,
+    };
+
     next();
   } catch (error) {
     next(error);
@@ -108,6 +113,11 @@ export async function optionalAuth(req, res, next) {
       role: dbUser.role,
       name: dbUser.name,
       username: dbUser.username,
+    };
+
+    req.auditContext = {
+      userId: dbUser.id,
+      ip: req.auditContext?.ip || req.ip || req.socket?.remoteAddress || null,
     };
 
     next();
