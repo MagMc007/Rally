@@ -51,19 +51,12 @@ const envSchema = z.object({
     ? z.string().default('mock-qr-signing-secret-minimum-32-chars-long')
     : z.string().min(16, 'QR_SIGNING_SECRET must be at least 16 characters'),
 
-  // Google OAuth & Mailer
-  GOOGLE_CLIENT_ID: isTest
-    ? z.string().default('mock-google-client-id')
-    : z.string().min(1, 'GOOGLE_CLIENT_ID is required'),
-  GOOGLE_CLIENT_SECRET: isTest
-    ? z.string().default('mock-google-client-secret')
-    : z.string().min(1, 'GOOGLE_CLIENT_SECRET is required'),
-  GOOGLE_REFRESH_TOKEN: isTest
-    ? z.string().default('mock-google-refresh-token')
-    : z.string().min(1, 'GOOGLE_REFRESH_TOKEN is required'),
+  // Transactional Email (Resend)
+  RESEND_API_KEY: isTest
+    ? z.string().default('re_mock_test_key')
+    : z.string().min(1, 'RESEND_API_KEY is required'),
   EMAIL_FROM: z.string().email().default('no-reply@rally.events'),
   ADMIN_NOTIFICATION_EMAIL: z.string().email().default('admin@rally.events'),
-
   // Platform settings
   HOLD_MINUTES: z.coerce.number().default(10),
 });

@@ -23,7 +23,8 @@ model User {
   role      UserRole   @default(USER)
   createdAt DateTime   @default(now()) @map("created_at") @db.Timestamp(6)
   updatedAt DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
-  auditLogs AuditLog[]
+  auditLogs        AuditLog[]
+  notificationLogs NotificationLog[]
 
   @@index([role])
   @@map("users")
@@ -46,5 +47,37 @@ model AuditLog {
   @@index([action])
   @@index([createdAt(sort: Desc)])
   @@map("audit_logs")
+}
+
+enum NotificationStatus {
+  PENDING
+  SENT
+  FAILED
+
+  @@map("notification_status")
+}
+
+model NotificationLog {
+  id        String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String?            @map("user_id") @db.Uuid
+  type      String             @db.VarChar(100)
+  entityId  String?            @map("entity_id") @db.Uuid
+  recipient String             @db.VarChar(255)
+  subject   String             @db.VarChar(255)
+  template  String             @db.VarChar(100)
+  status    NotificationStatus @default(PENDING)
+  attempts  Int                @default(0)
+  error     String?            @db.Text
+  sentAt    DateTime?          @map("sent_at") @db.Timestamp(6)
+  createdAt DateTime           @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([entityId, type])
+  @@index([status, createdAt])
+  @@unique([userId, entityId, type])
+  @@map("notification_logs")
 }
 
