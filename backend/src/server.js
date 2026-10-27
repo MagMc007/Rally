@@ -3,7 +3,10 @@ import { env } from './config/env.js';
 import { logger } from './utils/logger.js';
 import { prisma } from './database/client.js';
 
-const server = app.listen(env.PORT, () => {
+import { startQueue, stopQueue } from './jobs/queue.js';
+import { startEmailWorker } from './jobs/email.job.js';
+
+const server = app.listen(env.PORT, async () => {
   logger.info(
     {
       port: env.PORT,
@@ -11,6 +14,14 @@ const server = app.listen(env.PORT, () => {
     },
     `🚀 Rally backend server listening on port ${env.PORT}`
   );
+
+  // Initialize background job queue and workers
+  try {
+    await startQueue();
+    await startEmailWorker();
+  } catch (err) {
+    logger.error({ err }, 'Failed to start background queue workers');
+  }
 });
 
 // Graceful shutdown handler
@@ -18,13 +29,15 @@ async function gracefulShutdown(signal) {
   logger.info({ signal }, 'Graceful shutdown signal received. Closing server connections...');
 
   server.close(async () => {
-    logger.info('HTTP server closed. Disconnecting database client...');
+    logger.info('HTTP server closed. Draining background queue...');
     try {
+      await stopQueue();
+      logger.info('Background queue stopped. Disconnecting database client...');
       await prisma.$disconnect();
       logger.info('Database disconnected successfully. Process exiting.');
       process.exit(0);
     } catch (err) {
-      logger.error({ err }, 'Error during database disconnection.');
+      logger.error({ err }, 'Error during server shutdown.');
       process.exit(1);
     }
   });

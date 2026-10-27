@@ -4,7 +4,7 @@ export const swaggerSpec = {
   openapi: '3.0.3',
   info: {
     title: 'Rally Event Management & Ticketing API',
-    version: '0.3.0',
+    version: '0.4.0',
     description:
       'Backend API for the Rally smart event management and ticketing platform. Built with Express, Prisma ORM, PostgreSQL, and Supabase Authentication.',
     contact: {
@@ -30,6 +30,10 @@ export const swaggerSpec = {
     {
       name: 'Admin',
       description: 'Administrative operations, role governance, and platform management',
+    },
+    {
+      name: 'Notifications',
+      description: 'Transactional email notification dispatching and delivery tracking',
     },
     {
       name: 'System',
@@ -446,6 +450,61 @@ export const swaggerSpec = {
         },
       },
     },
+    '/api/notifications/test': {
+      post: {
+        tags: ['Notifications', 'Admin'],
+        summary: 'Enqueue test transactional email notification (Admin only, non-production)',
+        description:
+          'Enqueues a test transactional notification to the background worker queue. Available exclusively to administrators in development/testing environments.',
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                $ref: '#/components/schemas/SendTestNotificationRequest',
+              },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: 'Notification enqueued successfully',
+            content: {
+              'application/json': {
+                schema: {
+                  $ref: '#/components/schemas/SendTestNotificationResponse',
+                },
+              },
+            },
+          },
+          400: {
+            description: 'Invalid request payload or template identifier',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication token missing or invalid',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Forbidden: Insufficient privileges (ADMIN required) or called in production',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
   },
   components: {
     securitySchemes: {
@@ -760,6 +819,134 @@ export const swaggerSpec = {
           },
           meta: {
             $ref: '#/components/schemas/PaginationMeta',
+          },
+        },
+      },
+      NotificationStatus: {
+        type: 'string',
+        enum: ['PENDING', 'SENT', 'FAILED'],
+        example: 'SENT',
+      },
+      NotificationTemplate: {
+        type: 'string',
+        enum: [
+          'organizer_application_received_admin',
+          'organizer_approved',
+          'organizer_rejected',
+          'event_created',
+          'order_confirmation',
+          'ticket_email',
+          'refund_status',
+          'waitlist_available',
+          'event_reminder',
+          'event_cancelled',
+        ],
+        example: 'organizer_application_received_admin',
+      },
+      SendTestNotificationRequest: {
+        type: 'object',
+        required: ['to'],
+        properties: {
+          to: {
+            type: 'string',
+            format: 'email',
+            example: 'admin@rally.events',
+          },
+          template: {
+            $ref: '#/components/schemas/NotificationTemplate',
+          },
+          data: {
+            type: 'object',
+            description: 'Key-value map of dynamic template variables',
+            example: {
+              applicantName: 'Jane Doe',
+              applicantEmail: 'jane@example.com',
+              businessName: 'Jane Events LLC',
+              reviewUrl: 'https://rally.events/admin/verifications/123',
+            },
+          },
+        },
+      },
+      SendTestNotificationResponse: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: true },
+          message: { type: 'string', example: 'Test notification enqueued successfully' },
+          data: {
+            type: 'object',
+            properties: {
+              jobId: { type: 'string', example: 'job-987654321' },
+              notificationLogId: { type: 'string', format: 'uuid', example: '55555555-5555-5555-5555-555555555555' },
+              recipient: { type: 'string', format: 'email', example: 'admin@rally.events' },
+              template: { type: 'string', example: 'organizer_application_received_admin' },
+            },
+          },
+        },
+      },
+      NotificationLog: {
+        type: 'object',
+        properties: {
+          id: {
+            type: 'string',
+            format: 'uuid',
+            example: '55555555-5555-5555-5555-555555555555',
+          },
+          userId: {
+            type: 'string',
+            format: 'uuid',
+            nullable: true,
+            example: '11111111-1111-1111-1111-111111111111',
+          },
+          type: {
+            type: 'string',
+            example: 'ORGANIZER_APPLICATION_ADMIN',
+          },
+          entityId: {
+            type: 'string',
+            format: 'uuid',
+            nullable: true,
+            example: '22222222-2222-2222-2222-222222222222',
+          },
+          recipient: {
+            type: 'string',
+            format: 'email',
+            example: 'admin@rally.events',
+          },
+          subject: {
+            type: 'string',
+            example: 'New Organizer Application: Jane Events LLC',
+          },
+          template: {
+            type: 'string',
+            example: 'organizer_application_received_admin',
+          },
+          status: {
+            $ref: '#/components/schemas/NotificationStatus',
+          },
+          attempts: {
+            type: 'integer',
+            example: 1,
+          },
+          error: {
+            type: 'string',
+            nullable: true,
+            example: null,
+          },
+          sentAt: {
+            type: 'string',
+            format: 'date-time',
+            nullable: true,
+            example: '2026-10-27T12:00:00.000Z',
+          },
+          createdAt: {
+            type: 'string',
+            format: 'date-time',
+            example: '2026-10-27T12:00:00.000Z',
+          },
+          updatedAt: {
+            type: 'string',
+            format: 'date-time',
+            example: '2026-10-27T12:00:00.000Z',
           },
         },
       },

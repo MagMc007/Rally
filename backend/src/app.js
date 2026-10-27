@@ -9,6 +9,7 @@ import { errorHandler } from './middleware/error.js';
 import { healthRouter } from './routes/health.js';
 import { authRouter } from './modules/auth/routes.js';
 import { usersRouter } from './modules/users/routes.js';
+import { notificationsRouter } from './modules/notifications/routes.js';
 import { swaggerSpec, swaggerUi } from './docs/swagger.js';
 
 export const app = express();
@@ -89,6 +90,7 @@ app.use((req, res, next) => {
 app.use(healthRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/users', usersRouter);
+app.use('/api/notifications', notificationsRouter);
 
 
 // Swagger Documentation
