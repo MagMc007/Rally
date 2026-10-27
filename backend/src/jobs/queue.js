@@ -1,4 +1,4 @@
-import PgBoss from 'pg-boss';
+import { PgBoss } from 'pg-boss';
 import { env } from '../config/env.js';
 import { logger } from '../utils/logger.js';
 import { EMAIL_RETRY_CONFIG } from '../modules/notifications/constants.js';
@@ -23,11 +23,19 @@ export function getQueue() {
     return bossInstance;
   }
 
-  // Use DIRECT_URL for session-level PostgreSQL locks and LISTEN/NOTIFY support
+  // Parse direct PostgreSQL URL for session-level locks and explicit TLS configuration
   const connectionString = env.DIRECT_URL || env.DATABASE_URL;
+  const dbUrl = new URL(connectionString);
 
   bossInstance = new PgBoss({
-    connectionString,
+    host: dbUrl.hostname,
+    port: Number(dbUrl.port) || 5432,
+    database: dbUrl.pathname.replace(/^\//, ''),
+    user: decodeURIComponent(dbUrl.username),
+    password: decodeURIComponent(dbUrl.password),
+    ssl: {
+      rejectUnauthorized: false,
+    },
     schema: 'pgboss',
     archiveFailedJobsEvery: '1 hour',
     deleteAfterDays: 7,
@@ -83,6 +91,9 @@ function createInMemoryQueue() {
       }
 
       return job.id;
+    },
+    async createQueue(name) {
+      return name;
     },
     async work(name, handler) {
       inMemoryWorkers.set(name, handler);
@@ -152,6 +163,7 @@ export async function enqueueJob(queueName, payload, options = {}) {
 
 /**
  * Registers a worker handler for a specific queue topic.
+ * Ensures the queue exists in pg-boss before listening to avoid missing queue errors.
  *
  * @param {string} queueName
  * @param {Function} handler - Worker function receiving job payload
@@ -159,5 +171,14 @@ export async function enqueueJob(queueName, payload, options = {}) {
  */
 export async function registerWorker(queueName, handler) {
   const queue = getQueue();
+
+  if (typeof queue.createQueue === 'function') {
+    try {
+      await queue.createQueue(queueName);
+    } catch (err) {
+      logger.debug({ queueName, error: err.message }, 'Queue already created or ensured');
+    }
+  }
+
   await queue.work(queueName, handler);
 }
