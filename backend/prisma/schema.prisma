@@ -23,11 +23,45 @@ model User {
   role      UserRole   @default(USER)
   createdAt DateTime   @default(now()) @map("created_at") @db.Timestamp(6)
   updatedAt DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
-  auditLogs        AuditLog[]
-  notificationLogs NotificationLog[]
+  auditLogs              AuditLog[]
+  notificationLogs       NotificationLog[]
+  organizerVerification  OrganizerVerification?  @relation("UserVerification")
+  reviewedVerifications  OrganizerVerification[] @relation("AdminReviews")
 
   @@index([role])
   @@map("users")
+}
+
+enum VerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+
+  @@map("verification_status")
+}
+
+model OrganizerVerification {
+  id              String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId          String             @unique @map("user_id") @db.Uuid
+  applicantEmail  String             @map("applicant_email") @db.VarChar(255)
+  businessName    String             @map("business_name") @db.VarChar(255)
+  phone           String?            @db.VarChar(50)
+  description     String?            @db.Text
+  documentUrl     String?            @map("document_url") @db.Text
+  status          VerificationStatus @default(PENDING)
+  submittedAt     DateTime           @default(now()) @map("submitted_at") @db.Timestamp(6)
+  reviewedAt      DateTime?          @map("reviewed_at") @db.Timestamp(6)
+  reviewedBy      String?            @map("reviewed_by") @db.Uuid
+  rejectionReason String?            @map("rejection_reason") @db.Text
+  createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt       DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+
+  user     User  @relation("UserVerification", fields: [userId], references: [id], onDelete: Cascade)
+  reviewer User? @relation("AdminReviews", fields: [reviewedBy], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([submittedAt(sort: Desc)])
+  @@map("organizer_verification")
 }
 
 model AuditLog {
