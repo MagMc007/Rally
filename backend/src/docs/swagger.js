@@ -4,7 +4,7 @@ export const swaggerSpec = {
   openapi: '3.0.3',
   info: {
     title: 'Rally Event Management & Ticketing API',
-    version: '0.4.0',
+    version: '0.5.0',
     description:
       'Backend API for the Rally smart event management and ticketing platform. Built with Express, Prisma ORM, PostgreSQL, and Supabase Authentication.',
     contact: {
@@ -26,6 +26,10 @@ export const swaggerSpec = {
     {
       name: 'Users',
       description: 'User profile management and public directory projections',
+    },
+    {
+      name: 'Organizers',
+      description: 'Organizer onboarding, verification claims, and status management',
     },
     {
       name: 'Admin',
@@ -505,6 +509,353 @@ export const swaggerSpec = {
         },
       },
     },
+    '/api/organizers/apply': {
+      post: {
+        tags: ['Organizers'],
+        summary: 'Submit organizer verification application',
+        description:
+          'Submits an application to obtain the organizer role. If previously rejected, re-submits and resets status to PENDING.',
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/ApplyOrganizerRequest' },
+            },
+          },
+        },
+        responses: {
+          201: {
+            description: 'Application submitted successfully',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/OrganizerVerificationResponse' },
+              },
+            },
+          },
+          400: {
+            description: 'Validation failed for submitted payload',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          409: {
+            description: 'Conflict: Non-USER role or duplicate pending application',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/organizers/application': {
+      get: {
+        tags: ['Organizers'],
+        summary: 'Get own organizer verification application',
+        description:
+          'Retrieves the current authenticated user’s own organizer verification application and review state.',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          200: {
+            description: 'Verification application retrieved successfully',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/OrganizerVerificationResponse' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          404: {
+            description: 'No verification application found for current user',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/organizers/applications': {
+      get: {
+        tags: ['Admin'],
+        summary: 'List organizer verification applications',
+        description:
+          'Retrieves a paginated list of verification applications with optional status filtering. Accessible only by platform administrators.',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: 'status',
+            in: 'query',
+            description: 'Filter applications by review status',
+            schema: {
+              $ref: '#/components/schemas/VerificationStatus',
+            },
+          },
+          {
+            name: 'page',
+            in: 'query',
+            description: '1-based page number',
+            schema: { type: 'integer', default: 1, minimum: 1 },
+          },
+          {
+            name: 'limit',
+            in: 'query',
+            description: 'Maximum items per page',
+            schema: { type: 'integer', default: 20, minimum: 1, maximum: 100 },
+          },
+        ],
+        responses: {
+          200: {
+            description: 'Paginated applications list retrieved successfully',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/OrganizerVerificationListResponse' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Forbidden: Admin privilege required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/organizers/applications/{id}': {
+      get: {
+        tags: ['Admin'],
+        summary: 'View organizer verification application details',
+        description:
+          'Retrieves detailed information for a specific verification application, including applicant profile and review status.',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            description: 'Verification application UUID',
+            schema: { type: 'string', format: 'uuid' },
+          },
+        ],
+        responses: {
+          200: {
+            description: 'Application details retrieved successfully',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/OrganizerVerificationResponse' },
+              },
+            },
+          },
+          400: {
+            description: 'Invalid UUID format',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Forbidden: Admin privilege required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          404: {
+            description: 'Application not found',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/organizers/applications/{id}/approve': {
+      patch: {
+        tags: ['Admin'],
+        summary: 'Approve organizer verification application',
+        description:
+          'Approves a pending verification application, atomically promotes the applicant account to the ORGANIZER role, and dispatches confirmation email.',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            description: 'Verification application UUID',
+            schema: { type: 'string', format: 'uuid' },
+          },
+        ],
+        responses: {
+          200: {
+            description: 'Application approved and user promoted to ORGANIZER',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/OrganizerVerificationResponse' },
+              },
+            },
+          },
+          400: {
+            description: 'Invalid UUID format',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Forbidden: Admin privilege required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          404: {
+            description: 'Application not found',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          409: {
+            description: 'Application is not in PENDING state or has already been resolved',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/organizers/applications/{id}/reject': {
+      patch: {
+        tags: ['Admin'],
+        summary: 'Reject organizer verification application',
+        description:
+          'Rejects a pending verification application with a mandatory moderation reason and dispatches notification email.',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            description: 'Verification application UUID',
+            schema: { type: 'string', format: 'uuid' },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/RejectOrganizerRequest' },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: 'Application rejected with reason recorded',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/OrganizerVerificationResponse' },
+              },
+            },
+          },
+          400: {
+            description: 'Validation failed or missing rejectionReason',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Forbidden: Admin privilege required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          404: {
+            description: 'Application not found',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          409: {
+            description: 'Application is not in PENDING state or has already been resolved',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
   },
   components: {
     securitySchemes: {
@@ -947,6 +1298,170 @@ export const swaggerSpec = {
             type: 'string',
             format: 'date-time',
             example: '2026-10-27T12:00:00.000Z',
+          },
+        },
+      },
+      VerificationStatus: {
+        type: 'string',
+        enum: ['PENDING', 'APPROVED', 'REJECTED'],
+        example: 'PENDING',
+      },
+      ApplyOrganizerRequest: {
+        type: 'object',
+        required: ['businessName'],
+        properties: {
+          businessName: {
+            type: 'string',
+            minLength: 2,
+            maxLength: 255,
+            example: 'Addis Live Events',
+          },
+          phone: {
+            type: 'string',
+            maxLength: 50,
+            nullable: true,
+            example: '+251911223344',
+          },
+          description: {
+            type: 'string',
+            maxLength: 2000,
+            nullable: true,
+            example: 'Full-service event management and live concert organizers.',
+          },
+          documentUrl: {
+            type: 'string',
+            format: 'uri',
+            nullable: true,
+            example: 'https://example.com/docs/business-license.pdf',
+          },
+        },
+      },
+      RejectOrganizerRequest: {
+        type: 'object',
+        required: ['rejectionReason'],
+        properties: {
+          rejectionReason: {
+            type: 'string',
+            minLength: 5,
+            maxLength: 1000,
+            example: 'Official business registration documentation is incomplete.',
+          },
+        },
+      },
+      OrganizerVerification: {
+        type: 'object',
+        properties: {
+          id: {
+            type: 'string',
+            format: 'uuid',
+            example: '55555555-5555-5555-5555-555555555555',
+          },
+          userId: {
+            type: 'string',
+            format: 'uuid',
+            example: '33333333-3333-3333-3333-333333333333',
+          },
+          applicantEmail: {
+            type: 'string',
+            format: 'email',
+            example: 'applicant@example.com',
+          },
+          businessName: {
+            type: 'string',
+            example: 'Addis Live Events',
+          },
+          phone: {
+            type: 'string',
+            nullable: true,
+            example: '+251911223344',
+          },
+          description: {
+            type: 'string',
+            nullable: true,
+            example: 'Full-service event management and live concert organizers.',
+          },
+          documentUrl: {
+            type: 'string',
+            format: 'uri',
+            nullable: true,
+            example: 'https://example.com/docs/business-license.pdf',
+          },
+          status: {
+            $ref: '#/components/schemas/VerificationStatus',
+          },
+          submittedAt: {
+            type: 'string',
+            format: 'date-time',
+            example: '2026-10-28T12:00:00.000Z',
+          },
+          reviewedAt: {
+            type: 'string',
+            format: 'date-time',
+            nullable: true,
+            example: '2026-10-28T14:30:00.000Z',
+          },
+          reviewedBy: {
+            type: 'string',
+            format: 'uuid',
+            nullable: true,
+            example: '11111111-1111-1111-1111-111111111111',
+          },
+          rejectionReason: {
+            type: 'string',
+            nullable: true,
+            example: null,
+          },
+          createdAt: {
+            type: 'string',
+            format: 'date-time',
+            example: '2026-10-28T12:00:00.000Z',
+          },
+          updatedAt: {
+            type: 'string',
+            format: 'date-time',
+            example: '2026-10-28T14:30:00.000Z',
+          },
+          user: {
+            type: 'object',
+            properties: {
+              id: { type: 'string', format: 'uuid' },
+              name: { type: 'string', example: 'John Doe' },
+              username: { type: 'string', example: 'johndoe', nullable: true },
+              role: { type: 'string', example: 'USER' },
+            },
+          },
+          reviewer: {
+            type: 'object',
+            nullable: true,
+            properties: {
+              id: { type: 'string', format: 'uuid' },
+              name: { type: 'string', example: 'Admin User' },
+              username: { type: 'string', example: 'admin', nullable: true },
+            },
+          },
+        },
+      },
+      OrganizerVerificationResponse: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: true },
+          data: {
+            $ref: '#/components/schemas/OrganizerVerification',
+          },
+        },
+      },
+      OrganizerVerificationListResponse: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: true },
+          data: {
+            type: 'array',
+            items: {
+              $ref: '#/components/schemas/OrganizerVerification',
+            },
+          },
+          meta: {
+            $ref: '#/components/schemas/PaginationMeta',
           },
         },
       },
