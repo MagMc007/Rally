@@ -5,6 +5,7 @@ import { supabase } from '../src/config/supabase.js';
 import * as usersRepoModule from '../src/modules/users/repository.js';
 import { usersRepository } from '../src/modules/users/repository.js';
 import * as eventRepository from '../src/modules/events/repository.js';
+import * as ticketRepository from '../src/modules/tickets/repository.js';
 import * as auditService from '../src/modules/audit/service.js';
 import { notify } from '../src/modules/notifications/service.js';
 import {
@@ -374,6 +375,7 @@ describe('Events Routes Integration Tests', () => {
       vi.spyOn(eventRepository, 'findById')
         .mockResolvedValueOnce(mockDraft)
         .mockResolvedValueOnce({ ...mockDraft, status: EVENT_STATUS.PUBLISHED });
+      vi.spyOn(ticketRepository, 'countByEventId').mockResolvedValueOnce(1);
       vi.spyOn(eventRepository, 'atomicUpdateStatus').mockResolvedValueOnce({ count: 1 });
       vi.spyOn(auditService, 'log').mockResolvedValueOnce({});
 
@@ -383,6 +385,29 @@ describe('Events Routes Integration Tests', () => {
 
       expect(res.status).toBe(200);
       expect(res.body.data.status).toBe(EVENT_STATUS.PUBLISHED);
+    });
+
+    it('should return 409 Conflict if attempting to publish without any ticket types', async () => {
+      mockAuthAs(organizerUser);
+
+      const futureDate = new Date(Date.now() + 86400000);
+      const mockDraft = {
+        id: eventId,
+        organizerId,
+        status: EVENT_STATUS.DRAFT,
+        startAt: futureDate,
+        endAt: new Date(Date.now() + 172800000),
+      };
+
+      vi.spyOn(eventRepository, 'findById').mockResolvedValueOnce(mockDraft);
+      vi.spyOn(ticketRepository, 'countByEventId').mockResolvedValueOnce(0);
+
+      const res = await request(app)
+        .post(`/api/events/${eventId}/publish`)
+        .set('Authorization', 'Bearer org-token');
+
+      expect(res.status).toBe(409);
+      expect(res.body.error.message).toContain('at least one ticket type');
     });
   });
 

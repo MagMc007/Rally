@@ -12,8 +12,12 @@ import {
   listModerationQuerySchema,
   eventIdParamSchema,
 } from './validation.js';
+import { eventTicketTypesRouter } from '../tickets/routes.js';
 
 export const eventsRouter = Router();
+
+// Sub-router for event ticket tiers (/api/events/:eventId/ticket-types)
+eventsRouter.use('/:eventId/ticket-types', eventTicketTypesRouter);
 
 // 1. Discover public events or filter own created events (Public or Authenticated)
 eventsRouter.get(

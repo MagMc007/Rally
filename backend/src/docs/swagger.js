@@ -4,7 +4,7 @@ export const swaggerSpec = {
   openapi: '3.0.3',
   info: {
     title: 'Rally Event Management & Ticketing API',
-    version: '0.6.0',
+    version: '0.7.0',
     description:
       'Backend API for the Rally smart event management and ticketing platform. Built with Express, Prisma ORM, PostgreSQL, and Supabase Authentication.',
     contact: {
@@ -34,6 +34,10 @@ export const swaggerSpec = {
     {
       name: 'Events',
       description: 'Event creation, public search & discovery, lifecycle management, and moderation',
+    },
+    {
+      name: 'Tickets',
+      description: 'Ticket tier creation, inventory allocation, and pricing management',
     },
     {
       name: 'Admin',
@@ -1496,6 +1500,260 @@ export const swaggerSpec = {
           },
         },
       },
+      '/api/events/{eventId}/ticket-types': {
+        post: {
+          tags: ['Tickets'],
+          summary: 'Create a new ticket tier for an event',
+          description:
+            'Configures a new sellable ticket tier with defined price, capacity quantity, and individual purchase limits. Requires verified Organizer ownership or Admin privilege.',
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            {
+              name: 'eventId',
+              in: 'path',
+              required: true,
+              description: 'Target Event UUID',
+              schema: { type: 'string', format: 'uuid' },
+            },
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/CreateTicketTypeRequest' },
+              },
+            },
+          },
+          responses: {
+            201: {
+              description: 'Ticket type created successfully',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/TicketTypeEnvelope' },
+                },
+              },
+            },
+            400: {
+              description: 'Validation error or invalid capacity/pricing format',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+                },
+              },
+            },
+            401: {
+              description: 'Authentication missing or invalid token',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+                },
+              },
+            },
+            403: {
+              description: 'Forbidden - caller does not own the event',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+                },
+              },
+            },
+            404: {
+              description: 'Event not found',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+                },
+              },
+            },
+            409: {
+              description: 'Conflict - event is cancelled or completed',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+                },
+              },
+            },
+          },
+        },
+        get: {
+          tags: ['Tickets'],
+          summary: 'List ticket tiers configured for an event',
+          description:
+            'Lists all ticket tiers for an event, computing live availability. Accessible publicly for PUBLISHED events, or restricted to the organizer/admin for DRAFT events.',
+          parameters: [
+            {
+              name: 'eventId',
+              in: 'path',
+              required: true,
+              description: 'Target Event UUID',
+              schema: { type: 'string', format: 'uuid' },
+            },
+          ],
+          responses: {
+            200: {
+              description: 'List of ticket tiers with availability metrics',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/TicketTypeListEnvelope' },
+                },
+              },
+            },
+            404: {
+              description: 'Event not found or draft event hidden from public',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+                },
+              },
+            },
+          },
+        },
+      },
+      '/api/ticket-types/{id}': {
+        patch: {
+          tags: ['Tickets'],
+          summary: "Update an existing ticket tier's attributes",
+          description:
+            'Modifies tier name, description, price, total capacity quantity, or purchase limits. Reducing capacity acquires a row lock and ensures quantity is not reduced below sold_quantity.',
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            {
+              name: 'id',
+              in: 'path',
+              required: true,
+              description: 'Ticket Type UUID',
+              schema: { type: 'string', format: 'uuid' },
+            },
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/UpdateTicketTypeRequest' },
+              },
+            },
+          },
+          responses: {
+            200: {
+              description: 'Ticket type updated successfully',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/TicketTypeEnvelope' },
+                },
+              },
+            },
+            400: {
+              description: 'Validation failed or capacity reduction below sold quantity',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+                },
+              },
+            },
+            401: {
+              description: 'Authentication missing or invalid token',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+                },
+              },
+            },
+            403: {
+              description: 'Forbidden - caller does not own the associated event',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+                },
+              },
+            },
+            404: {
+              description: 'Ticket type not found',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+                },
+              },
+            },
+            409: {
+              description: 'Conflict - event is cancelled or completed',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+                },
+              },
+            },
+          },
+        },
+        delete: {
+          tags: ['Tickets'],
+          summary: 'Remove an unsold ticket tier',
+          description:
+            'Deletes a ticket tier. Rejects deletion if any tickets have been purchased or held (sold_quantity > 0).',
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            {
+              name: 'id',
+              in: 'path',
+              required: true,
+              description: 'Ticket Type UUID',
+              schema: { type: 'string', format: 'uuid' },
+            },
+          ],
+          responses: {
+            200: {
+              description: 'Ticket tier deleted successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      success: { type: 'boolean', example: true },
+                      data: {
+                        type: 'object',
+                        properties: {
+                          message: { type: 'string', example: 'Ticket type deleted successfully' },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            401: {
+              description: 'Authentication missing or invalid token',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+                },
+              },
+            },
+            403: {
+              description: 'Forbidden - caller does not own the associated event',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+                },
+              },
+            },
+            404: {
+              description: 'Ticket type not found',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+                },
+              },
+            },
+            409: {
+              description: 'Conflict - cannot delete tier with sold tickets or cancelled event',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+                },
+              },
+            },
+          },
+        },
+      },
     },
   },
   components: {
@@ -2401,6 +2659,150 @@ export const swaggerSpec = {
             minLength: 5,
             maxLength: 1000,
             example: 'Inappropriate or misleading event listing content.',
+          },
+        },
+      },
+      TicketType: {
+        type: 'object',
+        properties: {
+          id: {
+            type: 'string',
+            format: 'uuid',
+            example: '66666666-6666-6666-6666-666666666666',
+          },
+          eventId: {
+            type: 'string',
+            format: 'uuid',
+            example: '55555555-5555-5555-5555-555555555555',
+          },
+          name: {
+            type: 'string',
+            example: 'Early Bird Pass',
+          },
+          description: {
+            type: 'string',
+            nullable: true,
+            example: 'Discounted admission for early supporters.',
+          },
+          price: {
+            type: 'string',
+            example: '150.00',
+            description: 'Formatted monetary value string in ETB',
+          },
+          quantity: {
+            type: 'integer',
+            example: 100,
+            description: 'Total capacity allocated for this tier',
+          },
+          soldQuantity: {
+            type: 'integer',
+            example: 25,
+            description: 'Cumulative quantity held and sold',
+          },
+          available: {
+            type: 'integer',
+            example: 75,
+            description: 'Live available capacity remaining for purchase',
+          },
+          purchaseLimit: {
+            type: 'integer',
+            nullable: true,
+            example: 4,
+            description: 'Maximum tickets allowed per user across orders',
+          },
+          createdAt: {
+            type: 'string',
+            format: 'date-time',
+            example: '2026-11-01T10:00:00.000Z',
+          },
+          updatedAt: {
+            type: 'string',
+            format: 'date-time',
+            example: '2026-11-01T10:00:00.000Z',
+          },
+        },
+      },
+      CreateTicketTypeRequest: {
+        type: 'object',
+        required: ['name', 'price', 'quantity'],
+        properties: {
+          name: {
+            type: 'string',
+            minLength: 1,
+            maxLength: 100,
+            example: 'Early Bird Pass',
+          },
+          description: {
+            type: 'string',
+            maxLength: 1000,
+            example: 'Discounted admission for early supporters.',
+          },
+          price: {
+            type: 'number',
+            minimum: 0,
+            example: 150,
+            description: 'Monetary price in ETB (use 0 for free tickets)',
+          },
+          quantity: {
+            type: 'integer',
+            minimum: 1,
+            example: 100,
+            description: 'Total capacity available for sale',
+          },
+          purchaseLimit: {
+            type: 'integer',
+            minimum: 1,
+            example: 4,
+            description: 'Maximum tickets allowed per user',
+          },
+        },
+      },
+      UpdateTicketTypeRequest: {
+        type: 'object',
+        description: 'Partial update payload for ticket tier attributes',
+        properties: {
+          name: {
+            type: 'string',
+            minLength: 1,
+            maxLength: 100,
+            example: 'Early Bird Pass - Extended',
+          },
+          description: {
+            type: 'string',
+            maxLength: 1000,
+            example: 'Extended deadline tier for supporters.',
+          },
+          price: {
+            type: 'number',
+            minimum: 0,
+            example: 175,
+          },
+          quantity: {
+            type: 'integer',
+            minimum: 1,
+            example: 150,
+          },
+          purchaseLimit: {
+            type: 'integer',
+            minimum: 1,
+            example: 6,
+          },
+        },
+      },
+      TicketTypeEnvelope: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: true },
+          data: { $ref: '#/components/schemas/TicketType' },
+        },
+      },
+      TicketTypeListEnvelope: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: true },
+          data: {
+            type: 'array',
+            items: { $ref: '#/components/schemas/TicketType' },
           },
         },
       },

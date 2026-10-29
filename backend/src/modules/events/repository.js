@@ -29,6 +29,18 @@ export async function findById(id, db = prisma) {
           username: true,
         },
       },
+      ticketTypes: {
+        select: {
+          id: true,
+          name: true,
+          price: true,
+          quantity: true,
+          soldQuantity: true,
+        },
+        orderBy: {
+          createdAt: 'asc',
+        },
+      },
     },
   });
 }

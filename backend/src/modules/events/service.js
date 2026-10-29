@@ -16,10 +16,12 @@ import {
 } from './constants.js';
 import * as eventRepository from './repository.js';
 import * as usersRepository from '../users/repository.js';
+import * as ticketRepository from '../tickets/repository.js';
 import * as auditService from '../audit/service.js';
 import { AUDIT_ACTIONS, AUDIT_ENTITIES } from '../audit/constants.js';
 import { notify } from '../notifications/service.js';
 import { logger } from '../../utils/logger.js';
+import { Prisma } from '@prisma/client';
 
 /**
  * Registry of external milestone event cancellation subscribers.
@@ -104,7 +106,17 @@ export function formatEventResponse(event) {
           username: event.organizer.username || null,
         }
       : undefined,
-    ticketTypesSummary: [],
+    ticketTypesSummary: Array.isArray(event.ticketTypes)
+      ? event.ticketTypes.map((tt) => ({
+          id: tt.id,
+          name: tt.name,
+          price:
+            tt.price instanceof Prisma.Decimal
+              ? tt.price.toFixed(2)
+              : Number(tt.price).toFixed(2),
+          available: Math.max(0, Number(tt.quantity) - Number(tt.soldQuantity ?? 0)),
+        }))
+      : [],
   };
 }
 
@@ -367,6 +379,11 @@ export async function publishEvent(id, callerUser, auditContext) {
 
   if (event.status !== EVENT_STATUS.DRAFT) {
     throw new ConflictError(`Cannot publish an event with status '${event.status}'`);
+  }
+
+  const ticketTypeCount = await ticketRepository.countByEventId(id);
+  if (ticketTypeCount === 0) {
+    throw new ConflictError('Cannot publish an event without at least one ticket type');
   }
 
   const result = await eventRepository.atomicUpdateStatus({
