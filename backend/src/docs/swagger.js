@@ -4,7 +4,7 @@ export const swaggerSpec = {
   openapi: '3.0.3',
   info: {
     title: 'Rally Event Management & Ticketing API',
-    version: '0.5.0',
+    version: '0.6.0',
     description:
       'Backend API for the Rally smart event management and ticketing platform. Built with Express, Prisma ORM, PostgreSQL, and Supabase Authentication.',
     contact: {
@@ -30,6 +30,10 @@ export const swaggerSpec = {
     {
       name: 'Organizers',
       description: 'Organizer onboarding, verification claims, and status management',
+    },
+    {
+      name: 'Events',
+      description: 'Event creation, public search & discovery, lifecycle management, and moderation',
     },
     {
       name: 'Admin',
@@ -856,6 +860,643 @@ export const swaggerSpec = {
         },
       },
     },
+    '/api/events': {
+      get: {
+        tags: ['Events'],
+        summary: 'Discover public events or list created events',
+        description:
+          'Retrieves publicly discoverable events with full-text search, category, location, and date range filters. When ?mine=true is provided with a valid organizer bearer token, returns all created events for that organizer.',
+        parameters: [
+          {
+            name: 'search',
+            in: 'query',
+            description: 'Keyword search query matching title or description',
+            schema: { type: 'string' },
+            example: 'tech conference',
+          },
+          {
+            name: 'category',
+            in: 'query',
+            description: 'Filter events by category',
+            schema: {
+              type: 'string',
+              enum: [
+                'CONFERENCE',
+                'WORKSHOP',
+                'CONCERT',
+                'MUSIC',
+                'TECHNOLOGY',
+                'BUSINESS',
+                'ARTS',
+                'EXHIBITION',
+                'SPORTS',
+                'NETWORKING',
+                'COMMUNITY',
+                'EDUCATION',
+                'ENTERTAINMENT',
+                'OTHER',
+              ],
+            },
+            example: 'TECHNOLOGY',
+          },
+          {
+            name: 'location',
+            in: 'query',
+            description: 'Substring match against event location venue or city',
+            schema: { type: 'string' },
+            example: 'Addis Ababa',
+          },
+          {
+            name: 'startDate',
+            in: 'query',
+            description: 'Minimum event start datetime',
+            schema: { type: 'string', format: 'date-time' },
+            example: '2026-11-01T00:00:00.000Z',
+          },
+          {
+            name: 'endDate',
+            in: 'query',
+            description: 'Maximum event start datetime',
+            schema: { type: 'string', format: 'date-time' },
+            example: '2026-11-30T23:59:59.000Z',
+          },
+          {
+            name: 'status',
+            in: 'query',
+            description: 'Event status filter (public calls support PUBLISHED, CLOSED, COMPLETED)',
+            schema: {
+              type: 'string',
+              enum: ['DRAFT', 'PUBLISHED', 'CLOSED', 'CANCELLED', 'COMPLETED'],
+            },
+            example: 'PUBLISHED',
+          },
+          {
+            name: 'mine',
+            in: 'query',
+            description: 'Filter events created by the caller (requires ORGANIZER authentication)',
+            schema: { type: 'boolean' },
+            example: false,
+          },
+          {
+            name: 'page',
+            in: 'query',
+            description: 'Page number for pagination',
+            schema: { type: 'integer', minimum: 1, default: 1 },
+            example: 1,
+          },
+          {
+            name: 'limit',
+            in: 'query',
+            description: 'Items per page',
+            schema: { type: 'integer', minimum: 1, maximum: 100, default: 20 },
+            example: 20,
+          },
+        ],
+        responses: {
+          200: {
+            description: 'Events discovered successfully',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/EventListResponse' },
+              },
+            },
+          },
+          400: {
+            description: 'Validation error',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          401: {
+            description: 'Unauthorized when querying ?mine=true without authentication',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Forbidden when querying ?mine=true without organizer role',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+      post: {
+        tags: ['Events'],
+        summary: 'Create a new event',
+        description:
+          'Creates a new event in DRAFT status. Caller must possess the ORGANIZER role. Records audit log and dispatches organizer confirmation email.',
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/CreateEventRequest' },
+            },
+          },
+        },
+        responses: {
+          201: {
+            description: 'Event created successfully in DRAFT status',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/EventResponse' },
+              },
+            },
+          },
+          400: {
+            description: 'Validation error (e.g. invalid date order, missing required fields)',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          401: {
+            description: 'Unauthorized',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Forbidden - requires ORGANIZER or ADMIN role',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/events/moderation': {
+      get: {
+        tags: ['Admin', 'Events'],
+        summary: 'List events requiring administrative moderation',
+        description:
+          'Lists flagged or review-pending events for administrative oversight. Restricted to platform administrators.',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: 'status',
+            in: 'query',
+            description: 'Filter by specific moderation status',
+            schema: {
+              type: 'string',
+              enum: ['APPROVED', 'FLAGGED', 'REMOVED'],
+            },
+            example: 'FLAGGED',
+          },
+          {
+            name: 'page',
+            in: 'query',
+            schema: { type: 'integer', minimum: 1, default: 1 },
+            example: 1,
+          },
+          {
+            name: 'limit',
+            in: 'query',
+            schema: { type: 'integer', minimum: 1, maximum: 100, default: 20 },
+            example: 20,
+          },
+        ],
+        responses: {
+          200: {
+            description: 'Moderation queue events retrieved successfully',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/EventModerationListResponse' },
+              },
+            },
+          },
+          401: {
+            description: 'Unauthorized',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Forbidden - requires ADMIN role',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/events/{id}': {
+      get: {
+        tags: ['Events'],
+        summary: 'Retrieve event details',
+        description:
+          'Retrieves detailed event information. DRAFT, CANCELLED, or REMOVED events can only be viewed by the owning organizer or platform administrators.',
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            description: 'Event UUID',
+            schema: { type: 'string', format: 'uuid' },
+            example: '55555555-5555-5555-5555-555555555555',
+          },
+        ],
+        responses: {
+          200: {
+            description: 'Event details retrieved successfully',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/EventResponse' },
+              },
+            },
+          },
+          400: {
+            description: 'Invalid UUID parameter',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          404: {
+            description: 'Event not found or not viewable by caller',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+      patch: {
+        tags: ['Events'],
+        summary: 'Edit event details',
+        description:
+          'Modifies event details. Caller must be the event owner or platform administrator. Dangerous edits on published events are audited, while edits to cancelled or completed events are rejected.',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            description: 'Event UUID',
+            schema: { type: 'string', format: 'uuid' },
+            example: '55555555-5555-5555-5555-555555555555',
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/UpdateEventRequest' },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: 'Event updated successfully',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/EventResponse' },
+              },
+            },
+          },
+          400: {
+            description: 'Validation error',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          401: {
+            description: 'Unauthorized',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Forbidden - caller does not own the event',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          404: {
+            description: 'Event not found',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          409: {
+            description: 'Conflict - event is already cancelled or completed',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+      delete: {
+        tags: ['Events'],
+        summary: 'Delete draft event',
+        description:
+          'Permanently deletes an event in DRAFT status. Active, published, or sold events cannot be deleted and must be cancelled instead.',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            description: 'Event UUID',
+            schema: { type: 'string', format: 'uuid' },
+            example: '55555555-5555-5555-5555-555555555555',
+          },
+        ],
+        responses: {
+          200: {
+            description: 'Event deleted successfully',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/EventDeleteResponse' },
+              },
+            },
+          },
+          400: {
+            description: 'Invalid UUID format',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          401: {
+            description: 'Unauthorized',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Forbidden - caller does not own the event',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          404: {
+            description: 'Event not found',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          409: {
+            description: 'Conflict - only draft events can be deleted',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/events/{id}/publish': {
+      post: {
+        tags: ['Events'],
+        summary: 'Publish event',
+        description:
+          'Atomically publishes an event, transitioning status from DRAFT to PUBLISHED. Event start time must be in the future.',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            description: 'Event UUID',
+            schema: { type: 'string', format: 'uuid' },
+            example: '55555555-5555-5555-5555-555555555555',
+          },
+        ],
+        responses: {
+          200: {
+            description: 'Event published successfully',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/EventResponse' },
+              },
+            },
+          },
+          400: {
+            description: 'Invalid UUID format',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          401: {
+            description: 'Unauthorized',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Forbidden - caller does not own the event',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          404: {
+            description: 'Event not found',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          409: {
+            description: 'Conflict - event starts in the past or is not in DRAFT status',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/events/{id}/cancel': {
+      post: {
+        tags: ['Events'],
+        summary: 'Cancel event',
+        description:
+          'Cancels an event and triggers transactional cancellation cascade hooks. Caller must be the event owner or platform administrator.',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            description: 'Event UUID',
+            schema: { type: 'string', format: 'uuid' },
+            example: '55555555-5555-5555-5555-555555555555',
+          },
+        ],
+        requestBody: {
+          required: false,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/CancelEventRequest' },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: 'Event cancelled successfully',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/EventResponse' },
+              },
+            },
+          },
+          400: {
+            description: 'Validation error',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          401: {
+            description: 'Unauthorized',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Forbidden - caller does not own the event',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          404: {
+            description: 'Event not found',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          409: {
+            description: 'Conflict - event is already cancelled or completed',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/events/{id}/moderate': {
+      post: {
+        tags: ['Admin', 'Events'],
+        summary: 'Moderate event status',
+        description:
+          'Applies an administrative moderation action (APPROVE, REMOVE, or FLAG) to an event with mandatory reason logging.',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            description: 'Event UUID',
+            schema: { type: 'string', format: 'uuid' },
+            example: '55555555-5555-5555-5555-555555555555',
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/ModerateEventRequest' },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: 'Event moderation action applied successfully',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/EventResponse' },
+              },
+            },
+          },
+          400: {
+            description: 'Validation error (e.g. missing reason when flagging or removing)',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          401: {
+            description: 'Unauthorized',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Forbidden - requires ADMIN role',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          404: {
+            description: 'Event not found',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
   },
   components: {
     securitySchemes: {
@@ -1462,6 +2103,304 @@ export const swaggerSpec = {
           },
           meta: {
             $ref: '#/components/schemas/PaginationMeta',
+          },
+        },
+      },
+      Event: {
+        type: 'object',
+        description: 'Complete event domain entity representation',
+        properties: {
+          id: {
+            type: 'string',
+            format: 'uuid',
+            example: '55555555-5555-5555-5555-555555555555',
+          },
+          organizerId: {
+            type: 'string',
+            format: 'uuid',
+            example: '22222222-2222-2222-2222-222222222222',
+          },
+          title: {
+            type: 'string',
+            example: 'Rally Annual Developer Summit 2026',
+          },
+          description: {
+            type: 'string',
+            nullable: true,
+            example: 'The flagship gathering for engineers and designers building modern platforms.',
+          },
+          bannerUrl: {
+            type: 'string',
+            nullable: true,
+            example: 'https://cdn.rally.events/banners/summit-2026.png',
+          },
+          category: {
+            type: 'string',
+            example: 'TECHNOLOGY',
+          },
+          location: {
+            type: 'string',
+            example: 'Millennium Hall, Addis Ababa',
+          },
+          latitude: {
+            type: 'string',
+            nullable: true,
+            example: '9.0108000',
+          },
+          longitude: {
+            type: 'string',
+            nullable: true,
+            example: '38.7618000',
+          },
+          startAt: {
+            type: 'string',
+            format: 'date-time',
+            example: '2026-11-15T09:00:00.000Z',
+          },
+          endAt: {
+            type: 'string',
+            format: 'date-time',
+            example: '2026-11-15T18:00:00.000Z',
+          },
+          status: {
+            type: 'string',
+            enum: ['DRAFT', 'PUBLISHED', 'CLOSED', 'CANCELLED', 'COMPLETED'],
+            example: 'PUBLISHED',
+          },
+          moderationStatus: {
+            type: 'string',
+            enum: ['APPROVED', 'FLAGGED', 'REMOVED'],
+            example: 'APPROVED',
+          },
+          moderationReason: {
+            type: 'string',
+            nullable: true,
+            example: null,
+          },
+          createdAt: {
+            type: 'string',
+            format: 'date-time',
+            example: '2026-10-29T10:00:00.000Z',
+          },
+          updatedAt: {
+            type: 'string',
+            format: 'date-time',
+            example: '2026-10-29T12:00:00.000Z',
+          },
+          organizer: {
+            type: 'object',
+            properties: {
+              id: { type: 'string', format: 'uuid' },
+              name: { type: 'string', example: 'Rally Tech Collective' },
+              username: { type: 'string', example: 'rallytech', nullable: true },
+            },
+          },
+          ticketTypesSummary: {
+            type: 'array',
+            items: { type: 'object' },
+            example: [],
+          },
+        },
+      },
+      EventResponse: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: true },
+          data: {
+            $ref: '#/components/schemas/Event',
+          },
+        },
+      },
+      EventListResponse: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: true },
+          data: {
+            type: 'array',
+            items: {
+              $ref: '#/components/schemas/Event',
+            },
+          },
+          meta: {
+            $ref: '#/components/schemas/PaginationMeta',
+          },
+        },
+      },
+      EventModerationListResponse: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: true },
+          data: {
+            type: 'array',
+            items: {
+              $ref: '#/components/schemas/Event',
+            },
+          },
+          meta: {
+            $ref: '#/components/schemas/PaginationMeta',
+          },
+        },
+      },
+      EventDeleteResponse: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: true },
+          data: {
+            type: 'object',
+            properties: {
+              id: { type: 'string', format: 'uuid' },
+              deleted: { type: 'boolean', example: true },
+            },
+          },
+        },
+      },
+      CreateEventRequest: {
+        type: 'object',
+        required: ['title', 'category', 'location', 'startAt', 'endAt'],
+        properties: {
+          title: {
+            type: 'string',
+            minLength: 3,
+            maxLength: 150,
+            example: 'Rally Annual Developer Summit 2026',
+          },
+          description: {
+            type: 'string',
+            maxLength: 5000,
+            example: 'The flagship gathering for engineers and designers building modern platforms.',
+          },
+          bannerUrl: {
+            type: 'string',
+            format: 'uri',
+            example: 'https://cdn.rally.events/banners/summit-2026.png',
+          },
+          category: {
+            type: 'string',
+            enum: [
+              'CONFERENCE',
+              'WORKSHOP',
+              'CONCERT',
+              'MUSIC',
+              'TECHNOLOGY',
+              'BUSINESS',
+              'ARTS',
+              'EXHIBITION',
+              'SPORTS',
+              'NETWORKING',
+              'COMMUNITY',
+              'EDUCATION',
+              'ENTERTAINMENT',
+              'OTHER',
+            ],
+            example: 'TECHNOLOGY',
+          },
+          location: {
+            type: 'string',
+            minLength: 2,
+            maxLength: 255,
+            example: 'Millennium Hall, Addis Ababa',
+          },
+          latitude: {
+            type: 'number',
+            minimum: -90,
+            maximum: 90,
+            example: 9.0108,
+          },
+          longitude: {
+            type: 'number',
+            minimum: -180,
+            maximum: 180,
+            example: 38.7618,
+          },
+          startAt: {
+            type: 'string',
+            format: 'date-time',
+            example: '2026-11-15T09:00:00.000Z',
+          },
+          endAt: {
+            type: 'string',
+            format: 'date-time',
+            example: '2026-11-15T18:00:00.000Z',
+          },
+        },
+      },
+      UpdateEventRequest: {
+        type: 'object',
+        properties: {
+          title: {
+            type: 'string',
+            minLength: 3,
+            maxLength: 150,
+            example: 'Updated Developer Summit 2026',
+          },
+          description: {
+            type: 'string',
+            maxLength: 5000,
+            example: 'Updated conference program overview.',
+          },
+          bannerUrl: {
+            type: 'string',
+            format: 'uri',
+            example: 'https://cdn.rally.events/banners/summit-new.png',
+          },
+          category: {
+            type: 'string',
+            example: 'TECHNOLOGY',
+          },
+          location: {
+            type: 'string',
+            minLength: 2,
+            maxLength: 255,
+            example: 'Skylight Hotel Convention Center',
+          },
+          latitude: {
+            type: 'number',
+            minimum: -90,
+            maximum: 90,
+            example: 8.995,
+          },
+          longitude: {
+            type: 'number',
+            minimum: -180,
+            maximum: 180,
+            example: 38.789,
+          },
+          startAt: {
+            type: 'string',
+            format: 'date-time',
+            example: '2026-11-16T09:00:00.000Z',
+          },
+          endAt: {
+            type: 'string',
+            format: 'date-time',
+            example: '2026-11-16T18:00:00.000Z',
+          },
+        },
+      },
+      CancelEventRequest: {
+        type: 'object',
+        properties: {
+          cancellationReason: {
+            type: 'string',
+            maxLength: 1000,
+            example: 'Unforeseen logistical circumstances requiring event postponement.',
+          },
+        },
+      },
+      ModerateEventRequest: {
+        type: 'object',
+        required: ['action'],
+        properties: {
+          action: {
+            type: 'string',
+            enum: ['APPROVE', 'REMOVE', 'FLAG'],
+            example: 'REMOVE',
+          },
+          reason: {
+            type: 'string',
+            minLength: 5,
+            maxLength: 1000,
+            example: 'Inappropriate or misleading event listing content.',
           },
         },
       },
