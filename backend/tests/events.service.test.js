@@ -3,6 +3,7 @@ import * as eventService from '../src/modules/events/service.js';
 import * as eventRepository from '../src/modules/events/repository.js';
 import * as auditService from '../src/modules/audit/service.js';
 import * as usersRepository from '../src/modules/users/repository.js';
+import * as ticketRepository from '../src/modules/tickets/repository.js';
 import { notify } from '../src/modules/notifications/service.js';
 import {
   ForbiddenError,
@@ -288,6 +289,7 @@ describe('Events Service', () => {
       vi.spyOn(eventRepository, 'findById')
         .mockResolvedValueOnce(mockEvent)
         .mockResolvedValueOnce({ ...mockEvent, status: EVENT_STATUS.PUBLISHED });
+      vi.spyOn(ticketRepository, 'countByEventId').mockResolvedValueOnce(1);
       vi.spyOn(eventRepository, 'atomicUpdateStatus').mockResolvedValueOnce({ count: 1 });
       vi.spyOn(auditService, 'log').mockResolvedValueOnce({});
 
@@ -329,6 +331,22 @@ describe('Events Service', () => {
       await expect(
         eventService.publishEvent('e-1', { id: 'u-org', role: 'ORGANIZER' })
       ).rejects.toThrow(ConflictError);
+    });
+
+    it('should throw ConflictError if event has no ticket types', async () => {
+      const futureDate = new Date(Date.now() + 86400000);
+      vi.spyOn(eventRepository, 'findById').mockResolvedValueOnce({
+        id: 'e-notiers',
+        organizerId: 'u-org',
+        status: EVENT_STATUS.DRAFT,
+        startAt: futureDate,
+        endAt: new Date(Date.now() + 172800000),
+      });
+      vi.spyOn(ticketRepository, 'countByEventId').mockResolvedValueOnce(0);
+
+      await expect(
+        eventService.publishEvent('e-notiers', { id: 'u-org', role: 'ORGANIZER' })
+      ).rejects.toThrow('Cannot publish an event without at least one ticket type');
     });
   });
 

@@ -12,6 +12,7 @@ import { usersRouter } from './modules/users/routes.js';
 import { notificationsRouter } from './modules/notifications/routes.js';
 import { organizerRouter } from './modules/organizer/routes.js';
 import { eventsRouter } from './modules/events/routes.js';
+import { ticketTypesRouter } from './modules/tickets/routes.js';
 import { swaggerSpec, swaggerUi } from './docs/swagger.js';
 
 export const app = express();
@@ -95,6 +96,7 @@ app.use('/api/users', usersRouter);
 app.use('/api/notifications', notificationsRouter);
 app.use('/api/organizers', organizerRouter);
 app.use('/api/events', eventsRouter);
+app.use('/api/ticket-types', ticketTypesRouter);
 
 
 // Swagger Documentation

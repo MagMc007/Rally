@@ -30,6 +30,18 @@ describe('Events Repository', () => {
               username: true,
             },
           },
+          ticketTypes: {
+            select: {
+              id: true,
+              name: true,
+              price: true,
+              quantity: true,
+              soldQuantity: true,
+            },
+            orderBy: {
+              createdAt: 'asc',
+            },
+          },
         },
       });
       expect(result).toEqual(mockEvent);
