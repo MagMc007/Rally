@@ -27,6 +27,7 @@ model User {
   notificationLogs       NotificationLog[]
   organizerVerification  OrganizerVerification?  @relation("UserVerification")
   reviewedVerifications  OrganizerVerification[] @relation("AdminReviews")
+  events                 Event[]                 @relation("OrganizerEvents")
 
   @@index([role])
   @@map("users")
@@ -113,5 +114,53 @@ model NotificationLog {
   @@index([status, createdAt])
   @@unique([userId, entityId, type])
   @@map("notification_logs")
+}
+
+enum EventStatus {
+  DRAFT
+  PUBLISHED
+  CLOSED
+  CANCELLED
+  COMPLETED
+
+  @@map("event_status")
+}
+
+enum ModerationStatus {
+  APPROVED
+  FLAGGED
+  REMOVED
+
+  @@map("moderation_status")
+}
+
+model Event {
+  id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizerId      String           @map("organizer_id") @db.Uuid
+  title            String           @db.VarChar(150)
+  description      String?          @db.Text
+  bannerUrl        String?          @map("banner_url") @db.Text
+  category         String           @db.VarChar(100)
+  location         String           @db.VarChar(255)
+  latitude         Decimal?         @db.Decimal(10, 7)
+  longitude        Decimal?         @db.Decimal(10, 7)
+  startAt          DateTime         @map("start_at") @db.Timestamp(6)
+  endAt            DateTime         @map("end_at") @db.Timestamp(6)
+  status           EventStatus      @default(DRAFT)
+  moderationStatus ModerationStatus @default(APPROVED) @map("moderation_status")
+  moderationReason String?          @map("moderation_reason") @db.Text
+  reminderSentAt   DateTime?        @map("reminder_sent_at") @db.Timestamp(6)
+  searchVector     Unsupported("tsvector")? @map("search_vector")
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt        DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+
+  organizer        User             @relation("OrganizerEvents", fields: [organizerId], references: [id], onDelete: Cascade)
+
+  @@index([status, startAt])
+  @@index([location])
+  @@index([category])
+  @@index([organizerId])
+  @@index([moderationStatus])
+  @@map("events")
 }
 
