@@ -4,7 +4,7 @@ export const swaggerSpec = {
   openapi: '3.0.3',
   info: {
     title: 'Rally Event Management & Ticketing API',
-    version: '0.7.0',
+    version: '0.8.0',
     description:
       'Backend API for the Rally smart event management and ticketing platform. Built with Express, Prisma ORM, PostgreSQL, and Supabase Authentication.',
     contact: {
@@ -38,6 +38,10 @@ export const swaggerSpec = {
     {
       name: 'Tickets',
       description: 'Ticket tier creation, inventory allocation, and pricing management',
+    },
+    {
+      name: 'Orders',
+      description: 'Order placement, 10-minute inventory holds, order history, and cancellation',
     },
     {
       name: 'Admin',
@@ -1754,7 +1758,242 @@ export const swaggerSpec = {
           },
         },
       },
+    '/api/orders': {
+      post: {
+        tags: ['Orders'],
+        summary: 'Create order and reserve inventory hold',
+        description:
+          'Creates a checkout order and reserves inventory for 10 minutes using race-safe row-level locking. If the user already has an active, unexpired hold for this ticket tier, the existing order is returned idempotently. For free ticket tiers (total amount = 0), the order immediately transitions to PAID.',
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/CreateOrderRequest' },
+            },
+          },
+        },
+        responses: {
+          201: {
+            description: 'Order created and inventory held successfully',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/OrderEnvelope' },
+              },
+            },
+          },
+          400: {
+            description: 'Validation failure (e.g. invalid UUID, quantity < 1 or > 10)',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          404: {
+            description: 'Ticket tier or parent event not found',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          409: {
+            description: 'Conflict: insufficient stock, purchase limit exceeded, or event not open for purchase',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+      get: {
+        tags: ['Orders'],
+        summary: 'List own orders with status and pagination filters',
+        description:
+          'Retrieves a paginated collection of orders belonging to the authenticated user. Supports filtering by order lifecycle status.',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: 'status',
+            in: 'query',
+            required: false,
+            description: 'Filter orders by status',
+            schema: { $ref: '#/components/schemas/OrderStatus' },
+          },
+          {
+            name: 'page',
+            in: 'query',
+            required: false,
+            description: '1-based page number',
+            schema: { type: 'integer', default: 1, minimum: 1 },
+          },
+          {
+            name: 'limit',
+            in: 'query',
+            required: false,
+            description: 'Maximum records per page',
+            schema: { type: 'integer', default: 20, minimum: 1, maximum: 100 },
+          },
+        ],
+        responses: {
+          200: {
+            description: 'Paginated user orders list',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/OrderListEnvelope' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
     },
+    '/api/orders/{id}': {
+      get: {
+        tags: ['Orders'],
+        summary: 'Get order details by ID',
+        description:
+          'Retrieves full details of an order, including ticket tier information and event summary. Accessible only by the order owner.',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            description: 'Order primary UUID',
+            schema: { type: 'string', format: 'uuid' },
+          },
+        ],
+        responses: {
+          200: {
+            description: 'Order details retrieved successfully',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/OrderEnvelope' },
+              },
+            },
+          },
+          400: {
+            description: 'Invalid UUID format in path parameter',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Forbidden: You do not have permission to view this order',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          404: {
+            description: 'Order not found',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/orders/{id}/cancel': {
+      post: {
+        tags: ['Orders'],
+        summary: 'Cancel pending order and release held stock',
+        description:
+          'Explicitly cancels an active PENDING checkout order before hold expiration, releasing reserved stock back into available tier capacity. Accessible only by the order owner.',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            description: 'Order primary UUID',
+            schema: { type: 'string', format: 'uuid' },
+          },
+        ],
+        responses: {
+          200: {
+            description: 'Order cancelled and reserved stock restored',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/CancelOrderEnvelope' },
+              },
+            },
+          },
+          400: {
+            description: 'Invalid UUID format in path parameter',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Forbidden: You do not have permission to cancel this order',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          404: {
+            description: 'Order not found',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          409: {
+            description: 'Conflict: Order is not in PENDING status',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
   },
   components: {
     securitySchemes: {
@@ -2806,12 +3045,144 @@ export const swaggerSpec = {
           },
         },
       },
+      OrderStatus: {
+        type: 'string',
+        enum: ['PENDING', 'PAID', 'CANCELLED', 'REFUNDED'],
+        example: 'PENDING',
+      },
+      CreateOrderRequest: {
+        type: 'object',
+        required: ['ticketTypeId', 'quantity'],
+        properties: {
+          ticketTypeId: {
+            type: 'string',
+            format: 'uuid',
+            example: '77777777-7777-7777-7777-777777777777',
+          },
+          quantity: {
+            type: 'integer',
+            minimum: 1,
+            maximum: 10,
+            example: 2,
+            description: 'Number of tickets to hold and purchase (max 10)',
+          },
+        },
+      },
+      Order: {
+        type: 'object',
+        properties: {
+          id: {
+            type: 'string',
+            format: 'uuid',
+            example: '550e8400-e29b-41d4-a716-446655440000',
+          },
+          userId: {
+            type: 'string',
+            format: 'uuid',
+            example: '33333333-3333-3333-3333-333333333333',
+          },
+          ticketTypeId: {
+            type: 'string',
+            format: 'uuid',
+            example: '77777777-7777-7777-7777-777777777777',
+          },
+          quantity: {
+            type: 'integer',
+            example: 2,
+          },
+          totalAmount: {
+            type: 'string',
+            example: '350.00',
+            description: 'Total monetary amount in ETB',
+          },
+          status: {
+            $ref: '#/components/schemas/OrderStatus',
+          },
+          expiresAt: {
+            type: 'string',
+            format: 'date-time',
+            nullable: true,
+            example: '2026-10-30T14:10:00.000Z',
+          },
+          remainingHoldSeconds: {
+            type: 'integer',
+            example: 590,
+            description: 'Remaining seconds before inventory hold expires',
+          },
+          createdAt: {
+            type: 'string',
+            format: 'date-time',
+            example: '2026-10-30T14:00:00.000Z',
+          },
+          updatedAt: {
+            type: 'string',
+            format: 'date-time',
+            example: '2026-10-30T14:00:00.000Z',
+          },
+          ticketType: {
+            type: 'object',
+            nullable: true,
+            properties: {
+              id: { type: 'string', format: 'uuid' },
+              name: { type: 'string', example: 'VIP Pass' },
+              price: { type: 'string', example: '175.00' },
+              eventId: { type: 'string', format: 'uuid' },
+              event: {
+                type: 'object',
+                properties: {
+                  id: { type: 'string', format: 'uuid' },
+                  title: { type: 'string', example: 'Addis Tech Expo 2026' },
+                  location: { type: 'string', example: 'Millennium Hall' },
+                  startAt: { type: 'string', format: 'date-time' },
+                  endAt: { type: 'string', format: 'date-time' },
+                },
+              },
+            },
+          },
+        },
+      },
+      OrderEnvelope: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: true },
+          data: { $ref: '#/components/schemas/Order' },
+        },
+      },
+      OrderListEnvelope: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: true },
+          data: {
+            type: 'array',
+            items: { $ref: '#/components/schemas/Order' },
+          },
+          meta: { $ref: '#/components/schemas/PaginationMeta' },
+        },
+      },
+      CancelOrderResponse: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', format: 'uuid' },
+          status: { type: 'string', example: 'CANCELLED' },
+          message: {
+            type: 'string',
+            example: 'Order cancelled successfully and reserved inventory released',
+          },
+        },
+      },
+      CancelOrderEnvelope: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: true },
+          data: { $ref: '#/components/schemas/CancelOrderResponse' },
+        },
+      },
     },
   },
-};
+}
 
-export { swaggerUi };
+export { swaggerUi }
 export default {
   swaggerSpec,
-  swaggerUi,
-};
+  swaggerUi
+}
