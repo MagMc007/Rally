@@ -6,6 +6,7 @@ import { prisma } from './database/client.js';
 import { startQueue, stopQueue } from './jobs/queue.js';
 import { startEmailWorker } from './jobs/email.job.js';
 import { startEventCompletionWorker, stopEventCompletionWorker } from './jobs/event-completion.job.js';
+import { startOrderExpirationWorker, stopOrderExpirationWorker } from './jobs/order-expiration.job.js';
 
 const server = app.listen(env.PORT, async () => {
   logger.info(
@@ -21,6 +22,7 @@ const server = app.listen(env.PORT, async () => {
     await startQueue();
     await startEmailWorker();
     await startEventCompletionWorker();
+    await startOrderExpirationWorker();
   } catch (err) {
     logger.error({ err }, 'Failed to start background queue workers');
   }
@@ -34,6 +36,7 @@ async function gracefulShutdown(signal) {
     logger.info('HTTP server closed. Draining background queue...');
     try {
       stopEventCompletionWorker();
+      stopOrderExpirationWorker();
       await stopQueue();
       logger.info('Background queue stopped. Disconnecting database client...');
       await prisma.$disconnect();
