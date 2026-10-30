@@ -28,6 +28,7 @@ model User {
   organizerVerification  OrganizerVerification?  @relation("UserVerification")
   reviewedVerifications  OrganizerVerification[] @relation("AdminReviews")
   events                 Event[]                 @relation("OrganizerEvents")
+  orders                 Order[]
 
   @@index([role])
   @@map("users")
@@ -178,8 +179,39 @@ model TicketType {
   updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
 
   event         Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  orders        Order[]
 
   @@index([eventId])
   @@map("ticket_types")
 }
+
+enum OrderStatus {
+  PENDING
+  PAID
+  CANCELLED
+  REFUNDED
+
+  @@map("order_status")
+}
+
+model Order {
+  id           String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String      @map("user_id") @db.Uuid
+  ticketTypeId String      @map("ticket_type_id") @db.Uuid
+  quantity     Int         @db.Integer
+  totalAmount  Decimal     @map("total_amount") @db.Decimal(12, 2)
+  status       OrderStatus @default(PENDING)
+  expiresAt    DateTime?   @map("expires_at") @db.Timestamp(6)
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt    DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ticketType   TicketType  @relation(fields: [ticketTypeId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@index([ticketTypeId])
+  @@index([status, expiresAt])
+  @@map("orders")
+}
+
 
