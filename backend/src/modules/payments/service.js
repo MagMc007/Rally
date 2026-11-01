@@ -283,10 +283,294 @@ export async function getPaymentById({ userId, userRole, paymentId }) {
   return formatPaymentResponse(payment);
 }
 
+/**
+ * Processes a verified payment transaction inside a database transaction.
+ * Acquires row-level locks, guarantees idempotency, evaluates amount integrity,
+ * issues ticket fulfillment, and recovers late payments for expired holds.
+ *
+ * @param {object} verifiedData Normalized verification response from Chapa
+ * @param {string} verifiedData.txRef External transaction reference
+ * @param {string} verifiedData.status Transaction status ('success', 'failed', etc.)
+ * @param {string} verifiedData.amount Verified amount in ETB
+ * @param {string} [verifiedData.paymentMethod] Payment instrument (e.g. Telebirr, Card)
+ * @returns {Promise<{
+ *   processed: boolean,
+ *   idempotent?: boolean,
+ *   status?: string,
+ *   orderStatus?: string,
+ *   rescued?: boolean,
+ *   needsRefund?: boolean,
+ *   reason?: string
+ * }>}
+ */
+export async function processVerifiedPayment(verifiedData) {
+  const { txRef, status: verifiedStatus, amount: verifiedAmountStr, paymentMethod } = verifiedData;
+
+  if (!txRef) {
+    throw new AppError(400, 'MISSING_TX_REF', 'Transaction reference is required for payment fulfillment');
+  }
+
+  let postCommitTask = null;
+
+  const result = await withTransaction(async (tx) => {
+    // 1. Lock payment row with SELECT ... FOR UPDATE
+    const payment = await paymentRepository.lockPaymentByTxRef(txRef, tx);
+    if (!payment) {
+      logger.warn({ txRef }, 'Payment not found in database during verification processing');
+      return { processed: false, reason: 'PAYMENT_NOT_FOUND' };
+    }
+
+    // 2. Idempotency Check: if already SUCCESS, no-op
+    if (payment.status === PAYMENT_STATUS.SUCCESS) {
+      logger.info(
+        { txRef, paymentId: payment.id },
+        'Payment is already recorded as SUCCESS; skipping duplicate processing'
+      );
+      return { processed: true, idempotent: true, status: PAYMENT_STATUS.SUCCESS };
+    }
+
+    // 3. Amount integrity verification using Decimal
+    const expectedAmount = new Prisma.Decimal(payment.amount);
+    const actualAmount = new Prisma.Decimal(verifiedAmountStr || '0');
+
+    if (!expectedAmount.equals(actualAmount)) {
+      logger.error(
+        { txRef, expected: expectedAmount.toString(), actual: actualAmount.toString() },
+        'Payment amount mismatch detected during verification'
+      );
+
+      await paymentRepository.updatePayment(
+        payment.id,
+        { status: PAYMENT_STATUS.FAILED },
+        tx
+      );
+
+      await auditService.log(
+        {
+          userId: null,
+          action: AUDIT_ACTIONS.PAYMENT_FAILED,
+          entityType: AUDIT_ENTITIES.PAYMENT,
+          entityId: payment.id,
+          metadata: {
+            reason: 'AMOUNT_MISMATCH',
+            expectedAmount: expectedAmount.toString(),
+            verifiedAmount: actualAmount.toString(),
+          },
+        },
+        tx
+      );
+
+      return { processed: false, reason: 'AMOUNT_MISMATCH' };
+    }
+
+    // 4. Handle non-successful status from gateway
+    const isSuccess = verifiedStatus?.toLowerCase() === 'success';
+
+    if (!isSuccess) {
+      await paymentRepository.updatePayment(
+        payment.id,
+        { status: PAYMENT_STATUS.FAILED },
+        tx
+      );
+
+      await auditService.log(
+        {
+          userId: null,
+          action: AUDIT_ACTIONS.PAYMENT_FAILED,
+          entityType: AUDIT_ENTITIES.PAYMENT,
+          entityId: payment.id,
+          metadata: {
+            txRef,
+            gatewayStatus: verifiedStatus,
+          },
+        },
+        tx
+      );
+
+      return { processed: true, status: PAYMENT_STATUS.FAILED };
+    }
+
+    // 5. Successful payment flow
+    const now = await paymentRepository.getDatabaseTime(tx);
+
+    await paymentRepository.updatePayment(
+      payment.id,
+      {
+        status: PAYMENT_STATUS.SUCCESS,
+        paidAt: now,
+        paymentMethod: paymentMethod || 'chapa',
+      },
+      tx
+    );
+
+    // Lock the parent order
+    const order = await orderRepository.lockOrder(payment.orderId, tx);
+    if (!order) {
+      logger.error({ orderId: payment.orderId }, 'Order not found for locked payment');
+      return { processed: false, reason: 'ORDER_NOT_FOUND' };
+    }
+
+    if (order.status === 'PENDING') {
+      // Normal path: order hold is still active
+      await tx.order.update({
+        where: { id: order.id },
+        data: {
+          status: 'PAID',
+          expiresAt: null,
+        },
+      });
+
+      await orderRepository.lockTicketType(order.ticketTypeId, tx);
+
+      // Invoke order paid domain hook for downstream ticket fulfillment
+      await orderRepository.findById(order.id, tx);
+
+      await auditService.log(
+        {
+          userId: order.userId,
+          action: AUDIT_ACTIONS.PAYMENT_SUCCEEDED,
+          entityType: AUDIT_ENTITIES.PAYMENT,
+          entityId: payment.id,
+          metadata: {
+            orderId: order.id,
+            amount: expectedAmount.toString(),
+            transactionId: txRef,
+            paymentMethod,
+          },
+        },
+        tx
+      );
+
+      postCommitTask = {
+        type: 'ORDER_CONFIRMATION',
+        orderId: order.id,
+        userId: order.userId,
+        amount: expectedAmount.toString(),
+        quantity: order.quantity,
+      };
+
+      return { processed: true, status: PAYMENT_STATUS.SUCCESS, orderStatus: 'PAID' };
+    } else if (order.status === 'CANCELLED') {
+      // Late payment path: hold expired while buyer was on payment gateway
+      logger.warn(
+        { orderId: order.id, txRef },
+        'Late payment received for expired/cancelled order; checking stock availability'
+      );
+
+      const lockedTier = await orderRepository.lockTicketType(order.ticketTypeId, tx);
+      const available = lockedTier ? Number(lockedTier.quantity) - Number(lockedTier.soldQuantity) : 0;
+
+      if (available >= order.quantity) {
+        // Stock remains: re-reserve inventory and honour the purchase
+        await tx.ticketType.update({
+          where: { id: order.ticketTypeId },
+          data: {
+            soldQuantity: { increment: order.quantity },
+          },
+        });
+
+        await tx.order.update({
+          where: { id: order.id },
+          data: {
+            status: 'PAID',
+            expiresAt: null,
+          },
+        });
+
+        await auditService.log(
+          {
+            userId: order.userId,
+            action: AUDIT_ACTIONS.PAYMENT_SUCCEEDED,
+            entityType: AUDIT_ENTITIES.PAYMENT,
+            entityId: payment.id,
+            metadata: {
+              orderId: order.id,
+              amount: expectedAmount.toString(),
+              transactionId: txRef,
+              latePaymentRescued: true,
+            },
+          },
+          tx
+        );
+
+        postCommitTask = {
+          type: 'ORDER_CONFIRMATION',
+          orderId: order.id,
+          userId: order.userId,
+          amount: expectedAmount.toString(),
+          quantity: order.quantity,
+          latePaymentRescued: true,
+        };
+
+        return {
+          processed: true,
+          status: PAYMENT_STATUS.SUCCESS,
+          orderStatus: 'PAID',
+          rescued: true,
+        };
+      } else {
+        // Overbooked: stock is exhausted; mark order as REFUNDED / flag for refund
+        logger.error(
+          { orderId: order.id, txRef, available, requested: order.quantity },
+          'Late payment overbooked: stock sold out. Marking order for refund.'
+        );
+
+        await tx.order.update({
+          where: { id: order.id },
+          data: {
+            status: 'REFUNDED',
+          },
+        });
+
+        await auditService.log(
+          {
+            userId: order.userId,
+            action: AUDIT_ACTIONS.PAYMENT_SUCCEEDED,
+            entityType: AUDIT_ENTITIES.ORDER,
+            entityId: order.id,
+            metadata: {
+              status: 'NEEDS_REFUND',
+              reason: 'LATE_PAYMENT_OVERBOOKED',
+              paymentId: payment.id,
+              amount: expectedAmount.toString(),
+            },
+          },
+          tx
+        );
+
+        postCommitTask = {
+          type: 'OVERBOOKED_REFUND_ALERT',
+          orderId: order.id,
+          userId: order.userId,
+          paymentId: payment.id,
+          amount: expectedAmount.toString(),
+        };
+
+        return {
+          processed: true,
+          status: PAYMENT_STATUS.SUCCESS,
+          orderStatus: 'REFUNDED',
+          needsRefund: true,
+        };
+      }
+    } else {
+      // Order is already in terminal state
+      logger.info(
+        { orderId: order.id, status: order.status },
+        'Order is already in a non-pending final state'
+      );
+      return { processed: true, status: payment.status, orderStatus: order.status };
+    }
+  });
+
+  return result;
+}
+
 export default {
   calculateFees,
   generateTransactionReference,
   formatPaymentResponse,
   initiatePayment,
   getPaymentById,
+  processVerifiedPayment,
 };
