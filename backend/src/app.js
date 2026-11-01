@@ -14,6 +14,7 @@ import { organizerRouter } from './modules/organizer/routes.js';
 import { eventsRouter } from './modules/events/routes.js';
 import { ticketTypesRouter } from './modules/tickets/routes.js';
 import { ordersRouter } from './modules/orders/routes.js';
+import { paymentsRouter } from './modules/payments/routes.js';
 import { swaggerSpec, swaggerUi } from './docs/swagger.js';
 
 export const app = express();
@@ -99,6 +100,7 @@ app.use('/api/organizers', organizerRouter);
 app.use('/api/events', eventsRouter);
 app.use('/api/ticket-types', ticketTypesRouter);
 app.use('/api/orders', ordersRouter);
+app.use('/api/payments', paymentsRouter);
 
 
 // Swagger Documentation
