@@ -255,8 +255,34 @@ export async function findExpiredPendingOrders(limit = 50, tx) {
   `;
 }
 
+/**
+ * Locks an order row using SELECT ... FOR UPDATE within an active transaction.
+ *
+ * @param {string} orderId UUID of the order
+ * @param {object} tx Prisma transaction client
+ * @returns {Promise<object|null>} Locked order record with camelCase properties
+ */
+export async function lockOrder(orderId, tx) {
+  const rows = await tx.$queryRaw`
+    SELECT 
+      id, 
+      user_id AS "userId", 
+      ticket_type_id AS "ticketTypeId", 
+      quantity, 
+      total_amount AS "totalAmount", 
+      status, 
+      expires_at AS "expiresAt"
+    FROM orders
+    WHERE id = ${orderId}::uuid
+    FOR UPDATE
+  `;
+
+  return rows[0] || null;
+}
+
 export default {
   lockTicketType,
+  lockOrder,
   calculateHoldExpiration,
   findById,
   listByUserId,

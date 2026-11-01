@@ -1,6 +1,6 @@
 import { env } from './env.js';
 
-export const CHAPA_BASE_URL = 'https://api.chapa.co/v1';
+export const CHAPA_BASE_URL = 'https://api.chapa.global/v2/payments/hosted';
 
 export const chapaConfig = {
   baseUrl: CHAPA_BASE_URL,
