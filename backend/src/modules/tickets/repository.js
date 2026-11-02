@@ -149,3 +149,264 @@ export async function countByEventId(eventId, db = prisma) {
     where: { eventId },
   });
 }
+
+/**
+ * Batch persists ticket records within a transaction or database client.
+ *
+ * @param {Array<object>} ticketsData Array of ticket entities to create
+ * @param {import('@prisma/client').PrismaClient|import('@prisma/client').Prisma.TransactionClient} [db=prisma]
+ * @returns {Promise<Prisma.BatchPayload>}
+ */
+export async function createManyTickets(ticketsData, db = prisma) {
+  return db.ticket.createMany({
+    data: ticketsData,
+  });
+}
+
+/**
+ * Retrieves all tickets associated with a specific order.
+ *
+ * @param {string} orderId Order UUID
+ * @param {import('@prisma/client').PrismaClient|import('@prisma/client').Prisma.TransactionClient} [db=prisma]
+ * @returns {Promise<Array<object>>}
+ */
+export async function findTicketsByOrderId(orderId, db = prisma) {
+  return db.ticket.findMany({
+    where: { orderId },
+    include: {
+      event: true,
+      order: {
+        include: {
+          ticketType: true,
+          user: {
+            select: { id: true, name: true, username: true },
+          },
+        },
+      },
+    },
+    orderBy: { createdAt: 'asc' },
+  });
+}
+
+/**
+ * Retrieves a single ticket by its primary key UUID with complete relations.
+ *
+ * @param {string} id Ticket UUID
+ * @param {import('@prisma/client').PrismaClient|import('@prisma/client').Prisma.TransactionClient} [db=prisma]
+ * @returns {Promise<object|null>}
+ */
+export async function findTicketById(id, db = prisma) {
+  return db.ticket.findUnique({
+    where: { id },
+    include: {
+      event: {
+        include: {
+          organizer: {
+            select: { id: true, name: true, username: true },
+          },
+        },
+      },
+      order: {
+        include: {
+          ticketType: true,
+          user: {
+            select: { id: true, name: true, username: true },
+          },
+        },
+      },
+    },
+  });
+}
+
+/**
+ * Retrieves a ticket record by its cryptographic QR token.
+ *
+ * @param {string} qrToken Signed QR token string
+ * @param {import('@prisma/client').PrismaClient|import('@prisma/client').Prisma.TransactionClient} [db=prisma]
+ * @returns {Promise<object|null>}
+ */
+export async function findTicketByQrToken(qrToken, db = prisma) {
+  return db.ticket.findUnique({
+    where: { qrToken },
+    include: {
+      event: true,
+      order: {
+        include: {
+          ticketType: true,
+          user: {
+            select: { id: true, name: true, username: true },
+          },
+        },
+      },
+    },
+  });
+}
+
+/**
+ * Retrieves a ticket record by its human-readable code.
+ *
+ * @param {string} ticketCode Unique ticket code (e.g. "RLY-8F3K29QX")
+ * @param {import('@prisma/client').PrismaClient|import('@prisma/client').Prisma.TransactionClient} [db=prisma]
+ * @returns {Promise<object|null>}
+ */
+export async function findTicketByCode(ticketCode, db = prisma) {
+  return db.ticket.findUnique({
+    where: { ticketCode },
+    include: {
+      event: true,
+      order: {
+        include: {
+          ticketType: true,
+          user: {
+            select: { id: true, name: true, username: true },
+          },
+        },
+      },
+    },
+  });
+}
+
+/**
+ * Retrieves a paginated list of tickets owned by a specific attendee with optional filtering.
+ *
+ * @param {object} params
+ * @param {string} params.userId Attendee user UUID
+ * @param {string} [params.status] Filter by ticket status (VALID, USED, CANCELLED)
+ * @param {string} [params.eventId] Filter by event UUID
+ * @param {number} [params.limit=20]
+ * @param {number} [params.offset=0]
+ * @param {import('@prisma/client').PrismaClient|import('@prisma/client').Prisma.TransactionClient} [db=prisma]
+ * @returns {Promise<{ total: number, tickets: Array<object> }>}
+ */
+export async function listUserTickets(
+  { userId, status, eventId, limit = 20, offset = 0 },
+  db = prisma
+) {
+  const where = {
+    order: {
+      userId,
+    },
+  };
+
+  if (status) {
+    where.status = status;
+  }
+
+  if (eventId) {
+    where.eventId = eventId;
+  }
+
+  const [total, tickets] = await Promise.all([
+    db.ticket.count({ where }),
+    db.ticket.findMany({
+      where,
+      include: {
+        event: {
+          select: {
+            id: true,
+            title: true,
+            location: true,
+            startAt: true,
+            endAt: true,
+            bannerUrl: true,
+            status: true,
+          },
+        },
+        order: {
+          select: {
+            id: true,
+            ticketType: {
+              select: {
+                id: true,
+                name: true,
+                price: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: limit,
+      skip: offset,
+    }),
+  ]);
+
+  return { total, tickets };
+}
+
+/**
+ * Atomically marks an unredeemed ticket as USED at the door.
+ * Eliminates double-scan race conditions via conditional updateMany.
+ *
+ * @param {string} ticketId Ticket UUID
+ * @param {string} eventId Event UUID
+ * @param {Date} dbNow Database server timestamp
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx
+ * @returns {Promise<number>} Number of rows updated (1 if successful, 0 if raced or already used)
+ */
+export async function atomicCheckIn(ticketId, eventId, dbNow, tx) {
+  const result = await tx.ticket.updateMany({
+    where: {
+      id: ticketId,
+      eventId,
+      status: 'VALID',
+    },
+    data: {
+      status: 'USED',
+      checkedInAt: dbNow,
+    },
+  });
+
+  return result.count;
+}
+
+/**
+ * Invalidates all tickets associated with an event upon cancellation.
+ *
+ * @param {string} eventId Event UUID
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx
+ * @returns {Promise<Prisma.BatchPayload>}
+ */
+export async function cancelTicketsByEventId(eventId, tx) {
+  return tx.ticket.updateMany({
+    where: {
+      eventId,
+      status: {
+        not: 'CANCELLED',
+      },
+    },
+    data: {
+      status: 'CANCELLED',
+    },
+  });
+}
+
+/**
+ * Fetches the current database timestamp using SELECT now().
+ *
+ * @param {import('@prisma/client').PrismaClient|import('@prisma/client').Prisma.TransactionClient} [tx=prisma]
+ * @returns {Promise<Date>} Current database server time
+ */
+export async function getDatabaseTime(tx = prisma) {
+  const result = await tx.$queryRaw`SELECT now() as now`;
+  return result[0]?.now ? new Date(result[0].now) : new Date();
+}
+
+export default {
+  create,
+  findById,
+  findByIdWithLock,
+  findManyByEventId,
+  update,
+  deleteById,
+  countByEventId,
+  createManyTickets,
+  findTicketsByOrderId,
+  findTicketById,
+  findTicketByQrToken,
+  findTicketByCode,
+  listUserTickets,
+  atomicCheckIn,
+  cancelTicketsByEventId,
+  getDatabaseTime,
+};

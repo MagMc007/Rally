@@ -302,4 +302,306 @@ describe('Ticket Types Service', () => {
       ).rejects.toThrow(ConflictError);
     });
   });
+
+  describe('issueTickets', () => {
+    const mockTx = {
+      ticketType: {
+        findUnique: vi.fn(),
+      },
+    };
+
+    it('should issue tickets matching requested quantity', async () => {
+      const order = {
+        id: 'o-1',
+        eventId: 'e-1',
+        quantity: 2,
+        status: 'PAID',
+      };
+
+      vi.spyOn(ticketRepository, 'findTicketsByOrderId')
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([
+          { id: 'tk-1', orderId: 'o-1', eventId: 'e-1', ticketCode: 'RLY-ABCDEF12' },
+          { id: 'tk-2', orderId: 'o-1', eventId: 'e-1', ticketCode: 'RLY-ABCDEF34' },
+        ]);
+      vi.spyOn(ticketRepository, 'getDatabaseTime').mockResolvedValueOnce(new Date());
+      vi.spyOn(ticketRepository, 'createManyTickets').mockResolvedValueOnce({ count: 2 });
+
+      const issued = await ticketService.issueTickets(mockTx, order);
+
+      expect(ticketRepository.createManyTickets).toHaveBeenCalledWith(
+        expect.arrayContaining([
+          expect.objectContaining({
+            orderId: 'o-1',
+            eventId: 'e-1',
+            status: 'VALID',
+          }),
+        ]),
+        mockTx
+      );
+      expect(issued).toHaveLength(2);
+    });
+
+    it('should be idempotent and return existing tickets if already issued', async () => {
+      const existing = [{ id: 'tk-1', orderId: 'o-1' }];
+      vi.spyOn(ticketRepository, 'findTicketsByOrderId').mockResolvedValueOnce(existing);
+      const createManySpy = vi.spyOn(ticketRepository, 'createManyTickets');
+
+      const result = await ticketService.issueTickets(mockTx, { id: 'o-1' });
+
+      expect(result).toBe(existing);
+      expect(createManySpy).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('listUserTickets', () => {
+    it('should return paginated tickets for attendee', async () => {
+      const mockTickets = [
+        {
+          id: 'tk-1',
+          ticketCode: 'RLY-11112222',
+          status: 'VALID',
+          createdAt: new Date(),
+          event: { id: 'e-1', title: 'Concert' },
+          order: { id: 'o-1', ticketType: { name: 'VIP', price: new Prisma.Decimal(100) } },
+        },
+      ];
+
+      vi.spyOn(ticketRepository, 'listUserTickets').mockResolvedValueOnce({
+        total: 1,
+        tickets: mockTickets,
+      });
+
+      const result = await ticketService.listUserTickets({
+        userId: 'u-1',
+        query: { page: 1, limit: 10 },
+      });
+
+      expect(result.tickets).toHaveLength(1);
+      expect(result.meta.total).toBe(1);
+    });
+  });
+
+  describe('getTicketById', () => {
+    it('should return ticket details if requester is owner', async () => {
+      const mockTicket = {
+        id: 'tk-1',
+        order: { userId: 'u-1' },
+        event: { organizerId: 'org-1' },
+      };
+
+      vi.spyOn(ticketRepository, 'findTicketById').mockResolvedValueOnce(mockTicket);
+
+      const result = await ticketService.getTicketById({
+        userId: 'u-1',
+        userRole: 'USER',
+        ticketId: 'tk-1',
+      });
+
+      expect(result.id).toBe('tk-1');
+    });
+
+    it('should return 404 if requester is unauthorized attendee', async () => {
+      const mockTicket = {
+        id: 'tk-1',
+        order: { userId: 'u-other' },
+        event: { organizerId: 'org-1' },
+      };
+
+      vi.spyOn(ticketRepository, 'findTicketById').mockResolvedValueOnce(mockTicket);
+
+      await expect(
+        ticketService.getTicketById({
+          userId: 'u-1',
+          userRole: 'USER',
+          ticketId: 'tk-1',
+        })
+      ).rejects.toThrow(NotFoundError);
+    });
+  });
+
+  describe('getTicketQr', () => {
+    it('should return data URL and QR token for ticket owner', async () => {
+      const mockTicket = {
+        id: 'tk-1',
+        qrToken: 'test.qr.token',
+        ticketCode: 'RLY-TEST1234',
+        status: 'VALID',
+        order: { userId: 'u-1' },
+        event: { organizerId: 'org-1' },
+      };
+
+      vi.spyOn(ticketRepository, 'findTicketById').mockResolvedValueOnce(mockTicket);
+
+      const result = await ticketService.getTicketQr({
+        userId: 'u-1',
+        userRole: 'USER',
+        ticketId: 'tk-1',
+      });
+
+      expect(result.format).toBe('json');
+      expect(result.qrDataUrl).toMatch(/^data:image\/png;base64,/);
+      expect(result.qrToken).toBe('test.qr.token');
+    });
+
+    it('should return raw PNG buffer when format=png requested', async () => {
+      const mockTicket = {
+        id: 'tk-1',
+        qrToken: 'test.qr.token',
+        ticketCode: 'RLY-TEST1234',
+        status: 'VALID',
+        order: { userId: 'u-1' },
+        event: { organizerId: 'org-1' },
+      };
+
+      vi.spyOn(ticketRepository, 'findTicketById').mockResolvedValueOnce(mockTicket);
+
+      const result = await ticketService.getTicketQr({
+        userId: 'u-1',
+        userRole: 'USER',
+        ticketId: 'tk-1',
+        format: 'png',
+      });
+
+      expect(result.format).toBe('png');
+      expect(Buffer.isBuffer(result.buffer)).toBe(true);
+      expect(result.contentType).toBe('image/png');
+    });
+
+    it('should reject QR view for cancelled ticket', async () => {
+      const mockTicket = {
+        id: 'tk-1',
+        status: 'CANCELLED',
+        order: { userId: 'u-1' },
+      };
+
+      vi.spyOn(ticketRepository, 'findTicketById').mockResolvedValueOnce(mockTicket);
+
+      await expect(
+        ticketService.getTicketQr({
+          userId: 'u-1',
+          userRole: 'USER',
+          ticketId: 'tk-1',
+        })
+      ).rejects.toThrow(ConflictError);
+    });
+  });
+
+  describe('checkInTicket', () => {
+    const organizer = { id: 'org-1', role: 'ORGANIZER' };
+    const eventId = 'e-1';
+
+    it('should reject invalid QR tokens with 400 INVALID_QR', async () => {
+      await expect(
+        ticketService.checkInTicket({
+          scannerUser: organizer,
+          qrToken: 'invalid.token',
+          eventId,
+        })
+      ).rejects.toThrow(/Invalid or tampered ticket QR code/);
+    });
+
+    it('should reject ticket presented at wrong event with 400 WRONG_EVENT', async () => {
+      const wrongEventToken = (await import('../src/modules/tickets/qr.js')).signQrToken({
+        ticketId: 'tk-1',
+        eventId: 'different-event-uuid',
+      });
+
+      await expect(
+        ticketService.checkInTicket({
+          scannerUser: organizer,
+          qrToken: wrongEventToken,
+          eventId,
+        })
+      ).rejects.toThrow(/Ticket belongs to a different event/);
+    });
+
+    it('should check in a valid ticket and record audit log', async () => {
+      const validToken = (await import('../src/modules/tickets/qr.js')).signQrToken({
+        ticketId: 'tk-1',
+        eventId,
+      });
+
+      const mockEvent = { id: eventId, organizerId: 'org-1', title: 'Music Festival' };
+      const mockTicket = {
+        id: 'tk-1',
+        eventId,
+        ticketCode: 'RLY-12345678',
+        status: 'VALID',
+        order: {
+          userId: 'u-attendee',
+          user: { name: 'Jane Attendee' },
+          ticketType: { name: 'VIP Pass' },
+        },
+      };
+
+      vi.spyOn(eventRepository, 'findById').mockResolvedValueOnce(mockEvent);
+      vi.spyOn(ticketRepository, 'findTicketByQrToken').mockResolvedValueOnce(mockTicket);
+      vi.spyOn(ticketRepository, 'getDatabaseTime').mockResolvedValueOnce(new Date('2026-11-02T16:00:00Z'));
+      vi.spyOn(ticketRepository, 'atomicCheckIn').mockResolvedValueOnce(1);
+      vi.spyOn(auditService, 'log').mockResolvedValueOnce({});
+
+      const result = await ticketService.checkInTicket({
+        scannerUser: organizer,
+        qrToken: validToken,
+        eventId,
+        auditContext: { ip: '127.0.0.1' },
+      });
+
+      expect(result.status).toBe('USED');
+      expect(result.attendeeName).toBe('Jane Attendee');
+      expect(result.ticketTypeName).toBe('VIP Pass');
+      expect(auditService.log).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'TICKET_CHECKED_IN',
+          entityId: 'tk-1',
+        }),
+        expect.anything()
+      );
+    });
+
+    it('should reject already used ticket with 409 ALREADY_USED', async () => {
+      const validToken = (await import('../src/modules/tickets/qr.js')).signQrToken({
+        ticketId: 'tk-1',
+        eventId,
+      });
+
+      const mockEvent = { id: eventId, organizerId: 'org-1', title: 'Music Festival' };
+      const mockTicket = {
+        id: 'tk-1',
+        eventId,
+        status: 'USED',
+        checkedInAt: new Date('2026-11-02T15:00:00Z'),
+      };
+
+      vi.spyOn(eventRepository, 'findById').mockResolvedValueOnce(mockEvent);
+      vi.spyOn(ticketRepository, 'findTicketByQrToken').mockResolvedValueOnce(mockTicket);
+
+      await expect(
+        ticketService.checkInTicket({
+          scannerUser: organizer,
+          qrToken: validToken,
+          eventId,
+        })
+      ).rejects.toThrow(ConflictError);
+    });
+
+    it('should reject check-in by non-owner organizer with 403', async () => {
+      const validToken = (await import('../src/modules/tickets/qr.js')).signQrToken({
+        ticketId: 'tk-1',
+        eventId,
+      });
+
+      const mockEvent = { id: eventId, organizerId: 'other-org', title: 'Music Festival' };
+      vi.spyOn(eventRepository, 'findById').mockResolvedValueOnce(mockEvent);
+
+      await expect(
+        ticketService.checkInTicket({
+          scannerUser: { id: 'org-intruder', role: 'ORGANIZER' },
+          qrToken: validToken,
+          eventId,
+        })
+      ).rejects.toThrow(ForbiddenError);
+    });
+  });
 });

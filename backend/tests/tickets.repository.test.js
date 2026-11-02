@@ -177,4 +177,89 @@ describe('Ticket Types Repository', () => {
       expect(count).toBe(3);
     });
   });
+
+  describe('createManyTickets', () => {
+    it('should call prisma.ticket.createMany with data array', async () => {
+      const tickets = [
+        { id: 'tk-1', orderId: 'o-1', eventId: 'e-1', ticketCode: 'RLY-1', qrToken: 'token-1' },
+        { id: 'tk-2', orderId: 'o-1', eventId: 'e-1', ticketCode: 'RLY-2', qrToken: 'token-2' },
+      ];
+
+      vi.spyOn(prisma.ticket, 'createMany').mockResolvedValueOnce({ count: 2 });
+
+      const result = await ticketRepository.createManyTickets(tickets);
+
+      expect(prisma.ticket.createMany).toHaveBeenCalledWith({
+        data: tickets,
+      });
+      expect(result.count).toBe(2);
+    });
+  });
+
+  describe('findTicketById', () => {
+    it('should query findUnique with event and order relations', async () => {
+      const mockTicket = { id: 'tk-1', ticketCode: 'RLY-TEST' };
+      vi.spyOn(prisma.ticket, 'findUnique').mockResolvedValueOnce(mockTicket);
+
+      const result = await ticketRepository.findTicketById('tk-1');
+
+      expect(prisma.ticket.findUnique).toHaveBeenCalledWith({
+        where: { id: 'tk-1' },
+        include: expect.objectContaining({
+          event: expect.any(Object),
+          order: expect.any(Object),
+        }),
+      });
+      expect(result).toBe(mockTicket);
+    });
+  });
+
+  describe('atomicCheckIn', () => {
+    it('should update valid ticket to USED with database timestamp', async () => {
+      const mockTx = {
+        ticket: {
+          updateMany: vi.fn().mockResolvedValueOnce({ count: 1 }),
+        },
+      };
+      const now = new Date('2026-11-02T16:00:00Z');
+
+      const count = await ticketRepository.atomicCheckIn('tk-1', 'e-1', now, mockTx);
+
+      expect(mockTx.ticket.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: 'tk-1',
+          eventId: 'e-1',
+          status: 'VALID',
+        },
+        data: {
+          status: 'USED',
+          checkedInAt: now,
+        },
+      });
+      expect(count).toBe(1);
+    });
+  });
+
+  describe('cancelTicketsByEventId', () => {
+    it('should set status to CANCELLED for all uncancelled tickets', async () => {
+      const mockTx = {
+        ticket: {
+          updateMany: vi.fn().mockResolvedValueOnce({ count: 5 }),
+        },
+      };
+
+      const result = await ticketRepository.cancelTicketsByEventId('e-1', mockTx);
+
+      expect(mockTx.ticket.updateMany).toHaveBeenCalledWith({
+        where: {
+          eventId: 'e-1',
+          status: { not: 'CANCELLED' },
+        },
+        data: {
+          status: 'CANCELLED',
+        },
+      });
+      expect(result.count).toBe(5);
+    });
+  });
 });
