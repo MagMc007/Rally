@@ -6,8 +6,12 @@ import * as ticketController from './controller.js';
 import {
   eventIdParamSchema,
   ticketTypeIdParamSchema,
+  ticketIdParamSchema,
   createTicketTypeSchema,
   updateTicketTypeSchema,
+  listTicketsQuerySchema,
+  ticketQrQuerySchema,
+  checkInBodySchema,
 } from './validation.js';
 
 /**
@@ -55,4 +59,47 @@ ticketTypesRouter.delete(
   ticketController.deleteTicketType
 );
 
-export default ticketTypesRouter;
+/**
+ * Router for attendee tickets and organizer check-in operations (/api/tickets).
+ */
+export const ticketsRouter = Router();
+
+// 5. List attendee's purchased tickets
+ticketsRouter.get(
+  '/',
+  requireAuth,
+  validate({ query: listTicketsQuerySchema }),
+  ticketController.listUserTickets
+);
+
+// 6. Gate check-in scan (Organizer / Gate Staff)
+ticketsRouter.post(
+  '/check-in',
+  requireAuth,
+  requireRole('ORGANIZER'),
+  validate({ body: checkInBodySchema }),
+  ticketController.checkInTicket
+);
+
+// 7. Get ticket details by ID
+ticketsRouter.get(
+  '/:id',
+  requireAuth,
+  validate({ params: ticketIdParamSchema }),
+  ticketController.getTicketById
+);
+
+// 8. Get ticket QR code
+ticketsRouter.get(
+  '/:id/qr',
+  requireAuth,
+  validate({ params: ticketIdParamSchema, query: ticketQrQuerySchema }),
+  ticketController.getTicketQr
+);
+
+export default {
+  eventTicketTypesRouter,
+  ticketTypesRouter,
+  ticketsRouter,
+};
+

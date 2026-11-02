@@ -4,6 +4,10 @@ import {
   updateTicketTypeSchema,
   eventIdParamSchema,
   ticketTypeIdParamSchema,
+  ticketIdParamSchema,
+  listTicketsQuerySchema,
+  ticketQrQuerySchema,
+  checkInBodySchema,
 } from '../src/modules/tickets/validation.js';
 
 describe('Ticket Types Validation Schemas', () => {
@@ -154,6 +158,105 @@ describe('Ticket Types Validation Schemas', () => {
         id: 'invalid-id',
       });
       expect(invalid.success).toBe(false);
+      expect(invalid.error.issues[0].message).toContain('Must be a valid UUID');
+    });
+
+    it('should validate valid ticketId UUID', () => {
+      const valid = ticketIdParamSchema.safeParse({
+        id: '33333333-3333-3333-3333-333333333333',
+      });
+      expect(valid.success).toBe(true);
+    });
+
+    it('should reject invalid ticketId format', () => {
+      const invalid = ticketIdParamSchema.safeParse({
+        id: 'not-a-valid-uuid',
+      });
+      expect(invalid.success).toBe(false);
+      expect(invalid.error.issues[0].message).toContain('Must be a valid UUID');
+    });
+  });
+
+  describe('listTicketsQuerySchema', () => {
+    it('should allow valid status enum, eventId, page, and limit', () => {
+      const result = listTicketsQuerySchema.safeParse({
+        status: 'VALID',
+        eventId: '11111111-1111-1111-1111-111111111111',
+        page: '2',
+        limit: '15',
+      });
+      expect(result.success).toBe(true);
+      expect(result.data.status).toBe('VALID');
+      expect(result.data.page).toBe(2);
+      expect(result.data.limit).toBe(15);
+    });
+
+    it('should allow empty query params and apply defaults', () => {
+      const result = listTicketsQuerySchema.safeParse({});
+      expect(result.success).toBe(true);
+      expect(result.data.page).toBe(1);
+      expect(result.data.limit).toBe(20);
+    });
+
+    it('should reject invalid status value', () => {
+      const result = listTicketsQuerySchema.safeParse({
+        status: 'EXPIRED',
+      });
+      expect(result.success).toBe(false);
+    });
+  });
+
+  describe('ticketQrQuerySchema', () => {
+    it('should coerce allowUsed string to boolean', () => {
+      const resultTrue = ticketQrQuerySchema.safeParse({ allowUsed: 'true' });
+      expect(resultTrue.success).toBe(true);
+      expect(resultTrue.data.allowUsed).toBe(true);
+
+      const resultFalse = ticketQrQuerySchema.safeParse({ allowUsed: 'false' });
+      expect(resultFalse.success).toBe(true);
+      expect(resultFalse.data.allowUsed).toBe(false);
+    });
+
+    it('should parse format png and default to json', () => {
+      const defaultFormat = ticketQrQuerySchema.safeParse({});
+      expect(defaultFormat.data.format).toBe('json');
+
+      const pngFormat = ticketQrQuerySchema.safeParse({ format: 'png' });
+      expect(pngFormat.data.format).toBe('png');
+    });
+
+    it('should reject unsupported format', () => {
+      const result = ticketQrQuerySchema.safeParse({ format: 'pdf' });
+      expect(result.success).toBe(false);
+    });
+  });
+
+  describe('checkInBodySchema', () => {
+    it('should validate valid QR token and eventId', () => {
+      const result = checkInBodySchema.safeParse({
+        qrToken: 'v1.valid-token-payload',
+        eventId: '11111111-1111-1111-1111-111111111111',
+      });
+      expect(result.success).toBe(true);
+      expect(result.data.qrToken).toBe('v1.valid-token-payload');
+    });
+
+    it('should reject empty QR token', () => {
+      const result = checkInBodySchema.safeParse({
+        qrToken: '   ',
+        eventId: '11111111-1111-1111-1111-111111111111',
+      });
+      expect(result.success).toBe(false);
+      expect(result.error.issues[0].message).toContain('must not be empty');
+    });
+
+    it('should reject invalid eventId', () => {
+      const result = checkInBodySchema.safeParse({
+        qrToken: 'valid-token',
+        eventId: 'not-a-uuid',
+      });
+      expect(result.success).toBe(false);
+      expect(result.error.issues[0].message).toContain('Must be a valid UUID');
     });
   });
 });
