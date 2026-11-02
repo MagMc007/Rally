@@ -44,6 +44,10 @@ export const swaggerSpec = {
       description: 'Order placement, 10-minute inventory holds, order history, and cancellation',
     },
     {
+      name: 'Payments',
+      description: 'Chapa hosted payment checkout initialization, payment status verification, and webhook callbacks',
+    },
+    {
       name: 'Admin',
       description: 'Administrative operations, role governance, and platform management',
     },
@@ -1993,6 +1997,196 @@ export const swaggerSpec = {
         },
       },
     },
+    '/api/payments': {
+      post: {
+        tags: ['Payments'],
+        summary: 'Initiate hosted checkout payment for an order hold',
+        description:
+          'Validates an active PENDING order hold, calculates platform service fees, inserts a pending payment record, and calls Chapa to generate a hosted checkout URL. Returns the checkout URL for customer redirection.',
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/InitiatePaymentRequest' },
+            },
+          },
+        },
+        responses: {
+          201: {
+            description: 'Payment initialized and Chapa checkout URL generated',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/InitiatePaymentEnvelope' },
+              },
+            },
+          },
+          400: {
+            description: 'Invalid input or order does not require payment',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Forbidden: You do not own this order',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          404: {
+            description: 'Order not found',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          409: {
+            description: 'Order checkout hold has expired or is not pending',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/payments/{id}': {
+      get: {
+        tags: ['Payments'],
+        summary: 'Retrieve payment details and status',
+        description:
+          'Returns status and transaction information for a specific payment. Accessible by the order owner or an administrator.',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            description: 'Payment primary UUID',
+            schema: { type: 'string', format: 'uuid' },
+          },
+        ],
+        responses: {
+          200: {
+            description: 'Payment record retrieved successfully',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/PaymentDetailsEnvelope' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Forbidden: You do not have permission to view this payment',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          404: {
+            description: 'Payment not found',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/payments/webhook': {
+      post: {
+        tags: ['Payments'],
+        summary: 'Receive Chapa payment webhook notification',
+        description:
+          'Public webhook endpoint invoked asynchronously by Chapa upon transaction status changes. Authenticated via HMAC-SHA256 signature in the x-chapa-signature header. Re-verifies authenticity directly with Chapa servers before executing idempotent order fulfillment.',
+        parameters: [
+          {
+            name: 'x-chapa-signature',
+            in: 'header',
+            required: true,
+            description: 'HMAC-SHA256 signature calculated from the raw request body',
+            schema: { type: 'string' },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  event: { type: 'string', example: 'charge.success' },
+                  tx_ref: { type: 'string', example: 'rally_12345678_abcdef01' },
+                  reference: { type: 'string', example: 'chapa_tx_998877' },
+                  status: { type: 'string', example: 'success' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: 'Webhook processed successfully or acknowledged idempotently',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    success: { type: 'boolean', example: true },
+                    data: {
+                      type: 'object',
+                      properties: {
+                        processed: { type: 'boolean', example: true },
+                        status: { type: 'string', example: 'SUCCESS' },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          400: {
+            description: 'Malformed payload or missing transaction reference',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          401: {
+            description: 'Invalid or missing cryptographic webhook signature',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
   },
   },
   components: {
@@ -3175,6 +3369,65 @@ export const swaggerSpec = {
         properties: {
           success: { type: 'boolean', example: true },
           data: { $ref: '#/components/schemas/CancelOrderResponse' },
+        },
+      },
+      InitiatePaymentRequest: {
+        type: 'object',
+        required: ['orderId'],
+        properties: {
+          orderId: {
+            type: 'string',
+            format: 'uuid',
+            description: 'UUID of the held order to pay for',
+            example: '12345678-1234-1234-1234-123456789abc',
+          },
+        },
+      },
+      InitiatePaymentResponse: {
+        type: 'object',
+        properties: {
+          paymentId: { type: 'string', format: 'uuid' },
+          orderId: { type: 'string', format: 'uuid' },
+          transactionId: { type: 'string', example: 'rally_12345678_abcdef01' },
+          checkoutUrl: {
+            type: 'string',
+            format: 'uri',
+            example: 'https://checkout.chapa.co/checkout/payment/mock-checkout-hash',
+          },
+          amount: { type: 'string', example: '350.00' },
+          currency: { type: 'string', example: 'ETB' },
+          status: { type: 'string', example: 'PENDING' },
+        },
+      },
+      InitiatePaymentEnvelope: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: true },
+          data: { $ref: '#/components/schemas/InitiatePaymentResponse' },
+        },
+      },
+      PaymentDetails: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', format: 'uuid' },
+          orderId: { type: 'string', format: 'uuid' },
+          transactionId: { type: 'string', example: 'rally_12345678_abcdef01' },
+          amount: { type: 'string', example: '350.00' },
+          currency: { type: 'string', example: 'ETB' },
+          status: { type: 'string', example: 'SUCCESS' },
+          paymentMethod: { type: 'string', example: 'telebirr' },
+          platformFee: { type: 'string', example: '17.50' },
+          organizerAmount: { type: 'string', example: '332.50' },
+          paidAt: { type: 'string', format: 'date-time' },
+          createdAt: { type: 'string', format: 'date-time' },
+          updatedAt: { type: 'string', format: 'date-time' },
+        },
+      },
+      PaymentDetailsEnvelope: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: true },
+          data: { $ref: '#/components/schemas/PaymentDetails' },
         },
       },
     },
