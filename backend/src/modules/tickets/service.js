@@ -557,7 +557,8 @@ export async function getTicketQr({
       : 'an earlier time';
     throw new ConflictError(
       `Ticket was already checked in at ${checkedInTime}`,
-      TICKET_ERROR_CODES.ALREADY_USED
+      TICKET_ERROR_CODES.ALREADY_USED,
+      [{ checkedInAt: ticket.checkedInAt }]
     );
   }
 
