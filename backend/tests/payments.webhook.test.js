@@ -10,6 +10,7 @@ import * as paymentRepository from '../src/modules/payments/repository.js';
 import * as orderRepository from '../src/modules/orders/repository.js';
 import * as chapaClient from '../src/integrations/chapa/client.js';
 import * as auditService from '../src/modules/audit/service.js';
+import * as ticketService from '../src/modules/tickets/service.js';
 import { chapaConfig } from '../src/config/chapa.js';
 import { UnauthorizedError, ValidationError } from '../src/utils/errors.js';
 
@@ -17,6 +18,10 @@ vi.mock('../src/modules/payments/repository.js');
 vi.mock('../src/modules/orders/repository.js');
 vi.mock('../src/integrations/chapa/client.js');
 vi.mock('../src/modules/audit/service.js');
+vi.mock('../src/modules/tickets/service.js', () => ({
+  issueTickets: vi.fn().mockResolvedValue([{ id: 'tk-mock-1', ticketCode: 'RAL-MOCK' }]),
+  dispatchOrderTicketEmail: vi.fn().mockResolvedValue({}),
+}));
 vi.mock('../src/database/client.js', () => ({
   prisma: {},
   withTransaction: vi.fn(async (cb) => {
@@ -156,6 +161,13 @@ describe('Payments Webhook & Idempotency Engine', () => {
       expect(response.success).toBe(true);
       expect(chapaClient.verifyPayment).toHaveBeenCalledWith('rally_ref_valid');
       expect(paymentRepository.lockPaymentByTxRef).toHaveBeenCalledWith('rally_ref_valid', expect.anything());
+      expect(ticketService.issueTickets).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ id: 'order-1' })
+      );
+      expect(ticketService.dispatchOrderTicketEmail).toHaveBeenCalledWith(
+        expect.objectContaining({ orderId: 'order-1' })
+      );
     });
   });
 

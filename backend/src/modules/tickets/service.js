@@ -11,10 +11,16 @@ import {
 } from '../../utils/errors.js';
 import { EVENT_STATUS, MODERATION_STATUS } from '../events/constants.js';
 import * as eventRepository from '../events/repository.js';
+import * as orderRepository from '../orders/repository.js';
+import * as notificationService from '../notifications/service.js';
+import { NOTIFICATION_TEMPLATES, NOTIFICATION_TYPES } from '../notifications/constants.js';
 import { registerCancellationSubscriber } from '../events/service.js';
 import * as ticketRepository from './repository.js';
+import * as auditService from '../audit/service.js';
 import { AUDIT_ACTIONS, AUDIT_ENTITIES } from '../audit/constants.js';
 import { TICKET_STATUS, TICKET_ERROR_CODES, QR_CONFIG } from './constants.js';
+import { supabaseAdmin } from '../../config/supabase.js';
+import { env } from '../../config/env.js';
 import {
   generateTicketCode,
   signQrToken,
@@ -688,7 +694,24 @@ export async function checkInTicket({ scannerUser, qrToken, eventId, auditContex
       );
     }
 
-    // 3g. Return confirmation payload for gate staff
+    // 3g. Record audit telemetry for gate check-in
+    await auditService.log(
+      {
+        userId: scannerUser.id,
+        action: AUDIT_ACTIONS.TICKET_CHECKED_IN,
+        entityType: AUDIT_ENTITIES.TICKET,
+        entityId: ticket.id,
+        metadata: {
+          eventId,
+          ticketCode: ticket.ticketCode,
+          orderId: ticket.orderId,
+        },
+        ip: auditContext?.ip || null,
+      },
+      tx
+    );
+
+    // 3h. Return confirmation payload for gate staff
     return {
       ticketId: ticket.id,
       ticketCode: ticket.ticketCode,
@@ -715,6 +738,116 @@ export async function cancelEventTickets({ eventId, tx }) {
   return result;
 }
 
+/**
+ * Asynchronously enqueues a consolidated ticket delivery email for an order.
+ * Generates PNG QR attachments with inline CID mapping for all passes in the order.
+ *
+ * @param {object} params
+ * @param {string} params.orderId UUID of the order
+ * @param {string} [params.userEmail] Recipient email address
+ * @param {string} [params.userName] Attendee display name
+ * @param {Array<object>} [params.tickets] Pre-fetched ticket records
+ * @returns {Promise<object|null>} Enqueue result
+ */
+export async function dispatchOrderTicketEmail({ orderId, userEmail, userName, tickets }) {
+  try {
+    const order = await orderRepository.findById(orderId);
+    if (!order) {
+      logger.warn({ orderId }, 'Cannot send ticket email: order not found');
+      return null;
+    }
+
+    const orderTickets =
+      tickets && tickets.length > 0
+        ? tickets
+        : await ticketRepository.findTicketsByOrderId(orderId);
+
+    if (!orderTickets || orderTickets.length === 0) {
+      logger.warn({ orderId }, 'Cannot send ticket email: no tickets found for order');
+      return null;
+    }
+
+    // Resolve recipient email address
+    let recipientEmail = userEmail;
+    if (!recipientEmail) {
+      try {
+        const { data, error } = await supabaseAdmin.auth.admin.getUserById(order.userId);
+        if (!error && data?.user?.email) {
+          recipientEmail = data.user.email;
+        }
+      } catch (err) {
+        logger.warn(
+          { userId: order.userId, error: err.message },
+          'Failed to resolve user email from Supabase Admin'
+        );
+      }
+    }
+
+    if (!recipientEmail) {
+      logger.warn(
+        { orderId, userId: order.userId },
+        'Recipient email unavailable; skipping ticket email'
+      );
+      return null;
+    }
+
+    const event = order.ticketType?.event;
+    const ticketType = order.ticketType;
+    const attendeeName = userName || order.user?.name || 'Attendee';
+
+    // Generate inline attachments for each ticket
+    const attachments = [];
+    for (let i = 0; i < orderTickets.length; i++) {
+      const t = orderTickets[i];
+      const qrBuffer = await renderQrBuffer(t.qrToken);
+      attachments.push({
+        filename: `ticket-${t.ticketCode}.png`,
+        content: qrBuffer.toString('base64'),
+        cid: i === 0 ? 'ticket-qr' : `ticket-qr-${i}`,
+      });
+    }
+
+    const primaryTicket = orderTickets[0];
+    const ticketCodes = orderTickets.map((t) => t.ticketCode).join(', ');
+
+    const emailData = {
+      eventTitle: event?.title || 'Rally Event',
+      ticketNumber:
+        orderTickets.length > 1
+          ? `${primaryTicket.ticketCode} (+${orderTickets.length - 1} more)`
+          : primaryTicket.ticketCode,
+      ticketCodes,
+      attendeeName,
+      ticketType: ticketType?.name || 'General Admission',
+      qrCodeUrl: 'cid:ticket-qr',
+      eventDate: event?.startAt
+        ? new Date(event.startAt).toLocaleString('en-US', {
+            dateStyle: 'full',
+            timeStyle: 'short',
+          })
+        : 'See event details',
+      eventLocation: event?.location || 'Venue location',
+      viewTicketUrl: `${env.FRONTEND_URL}/orders/${order.id}`,
+    };
+
+    return await notificationService.enqueueNotification({
+      to: recipientEmail,
+      template: NOTIFICATION_TEMPLATES.TICKET_EMAIL,
+      data: emailData,
+      userId: order.userId,
+      entityId: order.id,
+      type: NOTIFICATION_TYPES.TICKET_DELIVERY,
+      attachments,
+    });
+  } catch (error) {
+    logger.error(
+      { orderId, error: error.message },
+      'Error during ticket delivery email preparation'
+    );
+    return null;
+  }
+}
+
 // Automatically register subscriber for event cancellation hook
 registerCancellationSubscriber(async ({ eventId, tx }) => {
   await cancelEventTickets({ eventId, tx });
@@ -733,4 +866,6 @@ export default {
   getTicketQr,
   checkInTicket,
   cancelEventTickets,
+  dispatchOrderTicketEmail,
 };
+
