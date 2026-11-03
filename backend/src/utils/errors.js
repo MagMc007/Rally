@@ -40,8 +40,12 @@ export class NotFoundError extends AppError {
 }
 
 export class ConflictError extends AppError {
-  constructor(message = 'Resource conflict', details = []) {
-    super(409, 'CONFLICT', message, details);
+  constructor(message = 'Resource conflict', codeOrDetails = 'CONFLICT', details = []) {
+    if (typeof codeOrDetails === 'string') {
+      super(409, codeOrDetails, message, details);
+    } else {
+      super(409, 'CONFLICT', message, Array.isArray(codeOrDetails) ? codeOrDetails : details);
+    }
   }
 }
 

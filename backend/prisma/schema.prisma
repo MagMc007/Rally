@@ -157,6 +157,7 @@ model Event {
 
   organizer        User             @relation("OrganizerEvents", fields: [organizerId], references: [id], onDelete: Cascade)
   ticketTypes      TicketType[]
+  tickets          Ticket[]
 
   @@index([status, startAt])
   @@index([location])
@@ -208,6 +209,7 @@ model Order {
   user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   ticketType   TicketType  @relation(fields: [ticketTypeId], references: [id], onDelete: Restrict)
   payments     Payment[]
+  tickets      Ticket[]
 
   @@index([userId])
   @@index([ticketTypeId])
@@ -251,6 +253,33 @@ model PlatformSettings {
   updatedAt          DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
 
   @@map("platform_settings")
+}
+
+enum TicketStatus {
+  VALID
+  USED
+  CANCELLED
+
+  @@map("ticket_status")
+}
+
+model Ticket {
+  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderId     String       @map("order_id") @db.Uuid
+  eventId     String       @map("event_id") @db.Uuid
+  ticketCode  String       @unique @map("ticket_code") @db.VarChar(50)
+  qrToken     String       @unique @map("qr_token") @db.VarChar(500)
+  status      TicketStatus @default(VALID)
+  checkedInAt DateTime?    @map("checked_in_at") @db.Timestamp(6)
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt   DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+
+  order       Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  event       Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@index([eventId, status])
+  @@map("tickets")
 }
 
 

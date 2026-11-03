@@ -1762,6 +1762,239 @@ export const swaggerSpec = {
           },
         },
       },
+    '/api/tickets': {
+      get: {
+        tags: ['Tickets'],
+        summary: "List authenticated user's purchased tickets",
+        description:
+          "Retrieves a paginated list of tickets owned by the current user with optional filtering by status and event ID.",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: 'status',
+            in: 'query',
+            required: false,
+            description: 'Filter tickets by lifecycle status',
+            schema: { type: 'string', enum: ['VALID', 'USED', 'CANCELLED'] },
+          },
+          {
+            name: 'eventId',
+            in: 'query',
+            required: false,
+            description: 'Filter tickets by associated event UUID',
+            schema: { type: 'string', format: 'uuid' },
+          },
+          {
+            name: 'page',
+            in: 'query',
+            required: false,
+            description: 'Page number (default: 1)',
+            schema: { type: 'integer', minimum: 1, default: 1 },
+          },
+          {
+            name: 'limit',
+            in: 'query',
+            required: false,
+            description: 'Number of items per page (default: 20, max: 100)',
+            schema: { type: 'integer', minimum: 1, maximum: 100, default: 20 },
+          },
+        ],
+        responses: {
+          200: {
+            description: 'Tickets retrieved successfully',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/TicketListEnvelope' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication missing or invalid token',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/tickets/check-in': {
+      post: {
+        tags: ['Tickets'],
+        summary: 'Gate check-in scanner verification and admission redemption',
+        description:
+          'Validates a cryptographic HMAC-SHA256 signed QR token and atomically marks the ticket as USED. Rejects double-scans, wrong event admissions, and cancelled passes.',
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/TicketCheckInRequest' },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: 'Ticket successfully verified and checked in',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/TicketCheckInEnvelope' },
+              },
+            },
+          },
+          400: {
+            description: 'Validation failed, invalid QR signature, or wrong event',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication missing or invalid token',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Forbidden - caller does not own the associated event',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          409: {
+            description: 'Conflict - ticket already used (double-scan) or ticket cancelled',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/tickets/{id}': {
+      get: {
+        tags: ['Tickets'],
+        summary: 'Get ticket pass details by ID',
+        description:
+          'Retrieves full details for a specific ticket pass. Accessible by the purchasing attendee, the event organizer, or an administrator.',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            description: 'Ticket UUID',
+            schema: { type: 'string', format: 'uuid' },
+          },
+        ],
+        responses: {
+          200: {
+            description: 'Ticket retrieved successfully',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/TicketEnvelope' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication missing or invalid token',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          404: {
+            description: 'Ticket not found or caller lacks permission',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/tickets/{id}/qr': {
+      get: {
+        tags: ['Tickets'],
+        summary: 'Get signed QR code for an active ticket pass',
+        description:
+          'Retrieves the cryptographic QR code representation for an active ticket pass. Can be rendered as a JSON data URL or streamed directly as binary image/png.',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            description: 'Ticket UUID',
+            schema: { type: 'string', format: 'uuid' },
+          },
+          {
+            name: 'allowUsed',
+            in: 'query',
+            required: false,
+            description: 'Allow viewing QR code for an already checked-in ticket',
+            schema: { type: 'boolean', default: false },
+          },
+          {
+            name: 'format',
+            in: 'query',
+            required: false,
+            description: 'Output format: json (default) with data URL or binary png image',
+            schema: { type: 'string', enum: ['json', 'png'], default: 'json' },
+          },
+        ],
+        responses: {
+          200: {
+            description: 'QR code generated successfully',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/TicketQrEnvelope' },
+              },
+              'image/png': {
+                schema: {
+                  type: 'string',
+                  format: 'binary',
+                  description: 'Binary PNG image data for the QR code',
+                },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication missing or invalid token',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          404: {
+            description: 'Ticket not found or caller lacks permission',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          409: {
+            description: 'Conflict - ticket is cancelled or already used without allowUsed=true',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
     '/api/orders': {
       post: {
         tags: ['Orders'],
@@ -3237,6 +3470,161 @@ export const swaggerSpec = {
             type: 'array',
             items: { $ref: '#/components/schemas/TicketType' },
           },
+        },
+      },
+      TicketStatus: {
+        type: 'string',
+        enum: ['VALID', 'USED', 'CANCELLED'],
+        example: 'VALID',
+      },
+      Ticket: {
+        type: 'object',
+        properties: {
+          id: {
+            type: 'string',
+            format: 'uuid',
+            example: '88888888-8888-8888-8888-888888888888',
+          },
+          ticketCode: {
+            type: 'string',
+            example: 'RLY-A3X9K7M2',
+            description: 'Unique Crockford Base32 human-readable ticket code',
+          },
+          orderId: {
+            type: 'string',
+            format: 'uuid',
+            example: '77777777-7777-7777-7777-777777777777',
+          },
+          eventId: {
+            type: 'string',
+            format: 'uuid',
+            example: '55555555-5555-5555-5555-555555555555',
+          },
+          status: {
+            $ref: '#/components/schemas/TicketStatus',
+          },
+          checkedInAt: {
+            type: 'string',
+            format: 'date-time',
+            nullable: true,
+            example: null,
+          },
+          createdAt: {
+            type: 'string',
+            format: 'date-time',
+            example: '2026-11-02T10:00:00.000Z',
+          },
+          event: {
+            type: 'object',
+            properties: {
+              title: { type: 'string', example: 'Addis Tech Summit 2026' },
+              location: { type: 'string', example: 'Millennium Hall, Addis Ababa' },
+              startAt: { type: 'string', format: 'date-time', example: '2026-12-15T09:00:00.000Z' },
+              endAt: { type: 'string', format: 'date-time', example: '2026-12-15T18:00:00.000Z' },
+              coverImage: { type: 'string', nullable: true, example: 'https://example.com/cover.jpg' },
+              organizer: {
+                type: 'object',
+                properties: {
+                  id: { type: 'string', format: 'uuid' },
+                  name: { type: 'string', example: 'Tech Ethiopia' },
+                },
+              },
+            },
+          },
+          order: {
+            type: 'object',
+            properties: {
+              id: { type: 'string', format: 'uuid' },
+              ticketTypeId: { type: 'string', format: 'uuid' },
+              quantity: { type: 'integer', example: 1 },
+              ticketType: {
+                type: 'object',
+                properties: {
+                  name: { type: 'string', example: 'General Admission' },
+                  price: { type: 'string', example: '250.00' },
+                },
+              },
+              user: {
+                type: 'object',
+                properties: {
+                  id: { type: 'string', format: 'uuid' },
+                  name: { type: 'string', example: 'Abebe Bikila' },
+                },
+              },
+            },
+          },
+        },
+      },
+      TicketEnvelope: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: true },
+          data: { $ref: '#/components/schemas/Ticket' },
+        },
+      },
+      TicketListEnvelope: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: true },
+          data: {
+            type: 'array',
+            items: { $ref: '#/components/schemas/Ticket' },
+          },
+          meta: { $ref: '#/components/schemas/PaginationMeta' },
+        },
+      },
+      TicketQrResponse: {
+        type: 'object',
+        properties: {
+          ticketId: { type: 'string', format: 'uuid' },
+          ticketCode: { type: 'string', example: 'RLY-A3X9K7M2' },
+          status: { type: 'string', example: 'VALID' },
+          qrDataUrl: { type: 'string', example: 'data:image/png;base64,iVBORw0KGgo...' },
+          qrToken: { type: 'string', example: 'v1.33333333-3333-3333-3333-333333333333.55555555-5555-5555-5555-555555555555.1793577600000.signature' },
+          format: { type: 'string', example: 'json' },
+        },
+      },
+      TicketQrEnvelope: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: true },
+          data: { $ref: '#/components/schemas/TicketQrResponse' },
+        },
+      },
+      TicketCheckInRequest: {
+        type: 'object',
+        required: ['qrToken', 'eventId'],
+        properties: {
+          qrToken: {
+            type: 'string',
+            example: 'v1.33333333-3333-3333-3333-333333333333.55555555-5555-5555-5555-555555555555.1793577600000.signature',
+            description: 'Signed HMAC-SHA256 QR token string decoded from barcode scan',
+          },
+          eventId: {
+            type: 'string',
+            format: 'uuid',
+            example: '55555555-5555-5555-5555-555555555555',
+            description: 'Event UUID where admission is taking place',
+          },
+        },
+      },
+      TicketCheckInResult: {
+        type: 'object',
+        properties: {
+          ticketId: { type: 'string', format: 'uuid' },
+          ticketCode: { type: 'string', example: 'RLY-A3X9K7M2' },
+          status: { type: 'string', example: 'USED' },
+          checkedInAt: { type: 'string', format: 'date-time', example: '2026-11-02T16:30:00.000Z' },
+          attendeeName: { type: 'string', example: 'Abebe Bikila' },
+          ticketTypeName: { type: 'string', example: 'VIP Pass' },
+          eventTitle: { type: 'string', example: 'Addis Tech Summit 2026' },
+        },
+      },
+      TicketCheckInEnvelope: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: true },
+          data: { $ref: '#/components/schemas/TicketCheckInResult' },
         },
       },
       OrderStatus: {

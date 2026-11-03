@@ -84,9 +84,54 @@ export const updateTicketTypeSchema = z
     }
   );
 
+export const ticketIdParamSchema = z.object({
+  id: z.string().uuid('Invalid ticket ID format. Must be a valid UUID'),
+});
+
+/**
+ * Validates query parameters for listing user tickets.
+ */
+export const listTicketsQuerySchema = z.object({
+  status: z.enum(['VALID', 'USED', 'CANCELLED']).optional(),
+  eventId: z.string().uuid('Invalid event ID format. Must be a valid UUID').optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+/**
+ * Validates query parameters for ticket QR retrieval.
+ */
+export const ticketQrQuerySchema = z.object({
+  allowUsed: z
+    .preprocess((val) => {
+      if (typeof val === 'string') return val.toLowerCase() === 'true';
+      if (typeof val === 'boolean') return val;
+      return false;
+    }, z.boolean())
+    .default(false),
+  format: z.enum(['json', 'png']).default('json'),
+});
+
+/**
+ * Validates gate check-in scan payload.
+ */
+export const checkInBodySchema = z.object({
+  qrToken: z
+    .string({ required_error: 'QR token is required' })
+    .trim()
+    .min(1, 'QR token must not be empty'),
+  eventId: z
+    .string({ required_error: 'Event ID is required' })
+    .uuid('Invalid event ID format. Must be a valid UUID'),
+});
+
 export default {
   eventIdParamSchema,
   ticketTypeIdParamSchema,
+  ticketIdParamSchema,
   createTicketTypeSchema,
   updateTicketTypeSchema,
+  listTicketsQuerySchema,
+  ticketQrQuerySchema,
+  checkInBodySchema,
 };

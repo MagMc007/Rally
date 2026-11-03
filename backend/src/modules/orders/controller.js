@@ -10,6 +10,8 @@ export async function createOrder(req, res, next) {
       userId: req.user.id,
       ticketTypeId: req.body.ticketTypeId,
       quantity: req.body.quantity,
+      userEmail: req.user?.email,
+      userName: req.user?.name,
       auditContext: req.auditContext,
     });
 

@@ -15,6 +15,7 @@ import * as auditService from '../audit/service.js';
 import { AUDIT_ACTIONS, AUDIT_ENTITIES } from '../audit/constants.js';
 import * as inventory from './inventory.js';
 import * as orderRepository from './repository.js';
+import * as ticketService from '../tickets/service.js';
 
 /**
  * Formats a raw database order record into a clean, client-safe response object.
@@ -102,8 +103,9 @@ export function formatOrderResponse(order) {
 export async function onOrderPaid(tx, order) {
   logger.info(
     { orderId: order.id, userId: order.userId },
-    'Order marked as PAID; ready for downstream ticket fulfillment'
+    'Order marked as PAID; issuing tickets'
   );
+  return await ticketService.issueTickets(tx, order);
 }
 
 /**
@@ -114,11 +116,22 @@ export async function onOrderPaid(tx, order) {
  * @param {string} params.userId Authenticated buyer UUID
  * @param {string} params.ticketTypeId Target ticket tier UUID
  * @param {number} params.quantity Number of tickets requested
+ * @param {string} [params.userEmail] Recipient email
+ * @param {string} [params.userName] Attendee display name
  * @param {object} [params.auditContext] Audit metadata (IP, user agent)
  * @returns {Promise<object>} Created or existing unexpired pending order
  */
-export async function createOrder({ userId, ticketTypeId, quantity, auditContext }) {
-  return withTransaction(async (tx) => {
+export async function createOrder({
+  userId,
+  ticketTypeId,
+  quantity,
+  userEmail,
+  userName,
+  auditContext,
+}) {
+  let postCommitTask = null;
+
+  const result = await withTransaction(async (tx) => {
     // 1. Idempotent check: return active pending order if user already has an unexpired hold
     const existingPending = await orderRepository.findUnexpiredPendingOrder(
       userId,
@@ -227,7 +240,18 @@ export async function createOrder({ userId, ticketTypeId, quantity, auditContext
 
     // 10. Invoke downstream paid hook if free
     if (isFree) {
-      await onOrderPaid(tx, createdOrder);
+      const issuedTickets = await onOrderPaid(tx, {
+        ...createdOrder,
+        eventId: lockedTier.eventId,
+      });
+
+      postCommitTask = {
+        type: 'TICKET_DELIVERY',
+        orderId: createdOrder.id,
+        userEmail,
+        userName,
+        tickets: issuedTickets,
+      };
     }
 
     // 11. Write audit log entry
@@ -251,6 +275,25 @@ export async function createOrder({ userId, ticketTypeId, quantity, auditContext
 
     return formatOrderResponse(createdOrder);
   });
+
+  // Execute post-commit background tasks (e.g. ticket delivery email)
+  if (postCommitTask?.type === 'TICKET_DELIVERY') {
+    ticketService
+      .dispatchOrderTicketEmail({
+        orderId: postCommitTask.orderId,
+        userEmail: postCommitTask.userEmail,
+        userName: postCommitTask.userName,
+        tickets: postCommitTask.tickets,
+      })
+      .catch((emailErr) => {
+        logger.error(
+          { orderId: postCommitTask.orderId, error: emailErr.message },
+          'Failed to enqueue consolidated ticket delivery notification post-commit'
+        );
+      });
+  }
+
+  return result;
 }
 
 /**

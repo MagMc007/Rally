@@ -4,6 +4,7 @@ import { withTransaction } from '../../database/client.js';
 import * as paymentRepository from './repository.js';
 import * as orderRepository from '../orders/repository.js';
 import * as chapaClient from '../../integrations/chapa/client.js';
+import * as ticketService from '../tickets/service.js';
 import * as auditService from '../audit/service.js';
 import { AUDIT_ACTIONS, AUDIT_ENTITIES } from '../audit/constants.js';
 import {
@@ -422,8 +423,8 @@ export async function processVerifiedPayment(verifiedData) {
 
       await orderRepository.lockTicketType(order.ticketTypeId, tx);
 
-      // Invoke order paid domain hook for downstream ticket fulfillment
-      await orderRepository.findById(order.id, tx);
+      // Issue tickets atomically inside the payment transaction
+      const issuedTickets = await ticketService.issueTickets(tx, order);
 
       await auditService.log(
         {
@@ -436,20 +437,27 @@ export async function processVerifiedPayment(verifiedData) {
             amount: expectedAmount.toString(),
             transactionId: txRef,
             paymentMethod,
+            ticketsCount: issuedTickets.length,
           },
         },
         tx
       );
 
       postCommitTask = {
-        type: 'ORDER_CONFIRMATION',
+        type: 'TICKET_DELIVERY',
         orderId: order.id,
         userId: order.userId,
         amount: expectedAmount.toString(),
         quantity: order.quantity,
+        tickets: issuedTickets,
       };
 
-      return { processed: true, status: PAYMENT_STATUS.SUCCESS, orderStatus: 'PAID' };
+      return {
+        processed: true,
+        status: PAYMENT_STATUS.SUCCESS,
+        orderStatus: 'PAID',
+        ticketsCount: issuedTickets.length,
+      };
     } else if (order.status === 'CANCELLED') {
       // Late payment path: hold expired while buyer was on payment gateway
       logger.warn(
@@ -477,6 +485,9 @@ export async function processVerifiedPayment(verifiedData) {
           },
         });
 
+        // Issue tickets atomically for rescued late payment
+        const issuedTickets = await ticketService.issueTickets(tx, order);
+
         await auditService.log(
           {
             userId: order.userId,
@@ -488,18 +499,20 @@ export async function processVerifiedPayment(verifiedData) {
               amount: expectedAmount.toString(),
               transactionId: txRef,
               latePaymentRescued: true,
+              ticketsCount: issuedTickets.length,
             },
           },
           tx
         );
 
         postCommitTask = {
-          type: 'ORDER_CONFIRMATION',
+          type: 'TICKET_DELIVERY',
           orderId: order.id,
           userId: order.userId,
           amount: expectedAmount.toString(),
           quantity: order.quantity,
           latePaymentRescued: true,
+          tickets: issuedTickets,
         };
 
         return {
@@ -507,6 +520,7 @@ export async function processVerifiedPayment(verifiedData) {
           status: PAYMENT_STATUS.SUCCESS,
           orderStatus: 'PAID',
           rescued: true,
+          ticketsCount: issuedTickets.length,
         };
       } else {
         // Overbooked: stock is exhausted; mark order as REFUNDED / flag for refund
@@ -562,6 +576,21 @@ export async function processVerifiedPayment(verifiedData) {
       return { processed: true, status: payment.status, orderStatus: order.status };
     }
   });
+
+  // Execute post-commit asynchronous background tasks
+  if (postCommitTask?.type === 'TICKET_DELIVERY') {
+    ticketService
+      .dispatchOrderTicketEmail({
+        orderId: postCommitTask.orderId,
+        tickets: postCommitTask.tickets,
+      })
+      .catch((emailErr) => {
+        logger.error(
+          { orderId: postCommitTask.orderId, error: emailErr.message },
+          'Failed to enqueue consolidated ticket delivery notification post-commit'
+        );
+      });
+  }
 
   return result;
 }
