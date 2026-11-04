@@ -62,7 +62,9 @@ export function sanitizeChapaError(error) {
  * @returns {Promise<object>} Parsed JSON response from Chapa
  */
 async function executeChapaRequest(endpoint, options = {}, timeoutMs = DEFAULT_CHAPA_TIMEOUT_MS) {
-  const url = endpoint.startsWith('http') ? endpoint : `${chapaConfig.baseUrl}${endpoint}`;
+  const cleanBase = chapaConfig.baseUrl.replace(/\/payments\/hosted\/?$/, '').replace(/\/+$/, '');
+  const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+  const url = endpoint.startsWith('http') ? endpoint : `${cleanBase}${cleanEndpoint}`;
   const fetchFn = getFetch();
 
   const controller = new AbortController();
@@ -193,10 +195,17 @@ export async function initializePayment(
   const payload = {
     amount: String(amount),
     currency,
+    merchant_reference: txRef,
+    tx_ref: txRef,
     email,
     first_name: firstName || 'Customer',
     last_name: lastName || '',
-    tx_ref: txRef,
+    customer: {
+      email,
+      first_name: firstName || 'Customer',
+      last_name: lastName || '',
+      ...(phoneNumber ? { phone_number: phoneNumber } : {}),
+    },
     callback_url: callbackUrl,
     return_url: returnUrl,
     customization: {
@@ -208,15 +217,21 @@ export async function initializePayment(
   };
 
   const response = await executeChapaRequest(
-    '/transaction/initialize',
+    '/payments/hosted',
     {
       method: 'POST',
+      headers: {
+        'Idempotency-Key': txRef,
+      },
       body: JSON.stringify(payload),
     },
     timeoutMs
   );
 
-  const checkoutUrl = response?.data?.checkout_url;
+  const checkoutUrl =
+    response?.data?.checkout_url ||
+    response?.data?.hosted_url ||
+    response?.checkout_url;
   if (!checkoutUrl) {
     throw new ChapaApiError(
       502,
@@ -252,7 +267,7 @@ export async function verifyPayment(txRef, timeoutMs = DEFAULT_CHAPA_TIMEOUT_MS)
   }
 
   const response = await executeChapaRequest(
-    `/transaction/verify/${encodeURIComponent(txRef)}`,
+    `/payments/${encodeURIComponent(txRef)}/verify`,
     {
       method: 'GET',
     },
@@ -265,9 +280,9 @@ export async function verifyPayment(txRef, timeoutMs = DEFAULT_CHAPA_TIMEOUT_MS)
     status: (data.status || 'unknown').toLowerCase(),
     amount: String(data.amount || '0'),
     currency: data.currency || 'ETB',
-    paymentMethod: data.method || null,
-    reference: data.reference || null,
-    txRef: data.tx_ref || txRef,
+    paymentMethod: data.payment_method || data.method || null,
+    reference: data.chapa_reference || data.reference || null,
+    txRef: data.merchant_reference || data.tx_ref || txRef,
     raw: data,
   };
 }

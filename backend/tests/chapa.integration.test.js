@@ -72,7 +72,7 @@ describe('Chapa API Integration Client', () => {
       expect(mockFetch).toHaveBeenCalledTimes(1);
 
       const [calledUrl, calledOptions] = mockFetch.mock.calls[0];
-      expect(calledUrl).toContain('/transaction/initialize');
+      expect(calledUrl).toContain('/payments/hosted');
       expect(calledOptions.method).toBe('POST');
 
       const parsedBody = JSON.parse(calledOptions.body);
@@ -171,7 +171,7 @@ describe('Chapa API Integration Client', () => {
       });
 
       const [calledUrl, calledOptions] = mockFetch.mock.calls[0];
-      expect(calledUrl).toContain('/transaction/verify/rally_order_456_def');
+      expect(calledUrl).toContain('/payments/rally_order_456_def/verify');
       expect(calledOptions.method).toBe('GET');
     });
 

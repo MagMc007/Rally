@@ -47,7 +47,8 @@ describe('Auth & Role Middleware', () => {
       await requireAuth(req, res, next);
 
       expect(next).toHaveBeenCalledWith(expect.any(UnauthorizedError));
-      expect(next.mock.calls[0][0].message).toBe('jwt expired');
+      expect(next.mock.calls[0][0].message).toBe('Authentication token has expired');
+      expect(next.mock.calls[0][0].code).toBe('TOKEN_EXPIRED');
     });
 
     it('should resolve existing database user and attach req.user', async () => {

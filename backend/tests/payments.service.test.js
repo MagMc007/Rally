@@ -54,8 +54,9 @@ describe('Payments Service & Fee Logic', () => {
       const ref1 = generateTransactionReference(orderId);
       const ref2 = generateTransactionReference(orderId);
 
-      expect(ref1).toMatch(/^rally_12345678_[a-f0-9]{8}$/);
-      expect(ref2).toMatch(/^rally_12345678_[a-f0-9]{8}$/);
+      expect(ref1).toMatch(/^rly_123456_[a-f0-9]{8}$/);
+      expect(ref2).toMatch(/^rly_123456_[a-f0-9]{8}$/);
+      expect(ref1.length).toBeLessThanOrEqual(20);
       expect(ref1).not.toBe(ref2);
     });
   });
@@ -242,7 +243,7 @@ describe('Payments Service & Fee Logic', () => {
       expect(paymentRepository.updatePayment).toHaveBeenCalledWith(
         'pay-uuid-existing',
         expect.objectContaining({
-          transactionId: expect.stringMatching(/^rally_/),
+          transactionId: expect.stringMatching(/^rly_/),
         })
       );
     });

@@ -1204,7 +1204,10 @@ export const swaggerSpec = {
         tags: ['Events'],
         summary: 'Discover public events or list created events',
         description:
-          'Retrieves publicly discoverable events with full-text search, category, location, and date range filters. When ?mine=true is provided with a valid organizer bearer token, returns all created events for that organizer.',
+          'Dual-purpose event listing and discovery endpoint:\n\n' +
+          '• **Public Discovery Mode (Default)**: Retrieves publicly discoverable events across all organizers with keyword full-text search, category, location, and date range filters. Only active events (PUBLISHED, CLOSED, COMPLETED) are returned.\n\n' +
+          '• **Organizer Personal Events Mode (?mine=true)**: When mine=true is provided with organizer credentials (session cookie or Bearer token), returns only events created by the authenticated organizer. Includes all lifecycle states (DRAFT, PUBLISHED, CLOSED, CANCELLED, COMPLETED), ordered by newest first.',
+        security: [{}, { bearerAuth: [] }, { cookieAuth: [] }],
         parameters: [
           {
             name: 'search',
@@ -1272,9 +1275,10 @@ export const swaggerSpec = {
           {
             name: 'mine',
             in: 'query',
-            description: 'Filter events created by the caller (requires ORGANIZER authentication)',
-            schema: { type: 'boolean' },
-            example: false,
+            description:
+              'Filter events created exclusively by the authenticated organizer (requires ORGANIZER or ADMIN role via session cookie or Bearer token). When true, returns all drafts, published, and cancelled events for the caller.',
+            schema: { type: 'boolean', default: false },
+            example: true,
           },
           {
             name: 'page',
