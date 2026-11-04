@@ -2,6 +2,86 @@ import { authService } from './service.js';
 import { ValidationError } from '../../utils/errors.js';
 
 /**
+ * Attaches access_token and optional refresh_token cookies to the response.
+ *
+ * @param {import('express').Response} res
+ * @param {{ access_token: string, refresh_token?: string }} session
+ */
+function setAuthCookies(res, session) {
+  if (!session?.access_token) return;
+
+  const isProduction = process.env.NODE_ENV === 'production';
+  const cookieOptions = {
+    httpOnly: true,
+    secure: isProduction,
+    sameSite: isProduction ? 'strict' : 'lax',
+    path: '/',
+    maxAge: 60 * 60 * 1000, // 1 hour
+  };
+
+  res.cookie('access_token', session.access_token, cookieOptions);
+
+  if (session.refresh_token) {
+    res.cookie('refresh_token', session.refresh_token, {
+      ...cookieOptions,
+      maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
+    });
+  }
+}
+
+/**
+ * Handles POST /api/auth/signup
+ * Registers a new user, optionally sets session cookies, and returns the user profile.
+ *
+ * @param {import('express').Request} req
+ * @param {import('express').Response} res
+ * @param {import('express').NextFunction} next
+ */
+export async function signup(req, res, next) {
+  try {
+    const { user, session } = await authService.signup(req.body);
+
+    if (session) {
+      setAuthCookies(res, session);
+    }
+
+    res.status(201).json({
+      success: true,
+      data: { user },
+      message: session
+        ? 'User registered successfully'
+        : 'Registration successful. Please verify your email before logging in.',
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * Handles POST /api/auth/login
+ * Authenticates user credentials, sets session cookies, and returns the user profile.
+ *
+ * @param {import('express').Request} req
+ * @param {import('express').Response} res
+ * @param {import('express').NextFunction} next
+ */
+export async function login(req, res, next) {
+  try {
+    const { user, session } = await authService.login(req.body);
+
+    setAuthCookies(res, session);
+
+    res.status(200).json({
+      success: true,
+      data: { user },
+      message: 'Logged in successfully',
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
  * Handles GET /api/auth/me
  * Returns the current authenticated user's profile.
  *
@@ -33,22 +113,10 @@ export async function setSession(req, res, next) {
       throw new ValidationError('Access token is required');
     }
 
-    const isProduction = process.env.NODE_ENV === 'production';
-    const cookieOptions = {
-      httpOnly: true,
-      secure: isProduction,
-      sameSite: isProduction ? 'strict' : 'lax',
-      path: '/',
-      maxAge: 60 * 60 * 1000, // 1 hour
-    };
-
-    res.cookie('access_token', accessToken, cookieOptions);
-    if (refreshToken) {
-      res.cookie('refresh_token', refreshToken, {
-        ...cookieOptions,
-        maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
-      });
-    }
+    setAuthCookies(res, {
+      access_token: accessToken,
+      refresh_token: refreshToken,
+    });
 
     res.status(200).json({ success: true, message: 'Session cookie set' });
   } catch (error) {
@@ -75,6 +143,8 @@ export async function logout(req, res) {
 
 export const authController = {
   getMe,
+  signup,
+  login,
   logout,
   setSession,
 };

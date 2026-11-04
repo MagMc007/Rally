@@ -1,11 +1,14 @@
 import { Router } from 'express';
 import { requireAuth } from '../../middleware/auth.js';
+import { validate } from '../../middleware/validate.js';
 import { authController } from './controller.js';
+import { signupSchema, loginSchema } from './validation.js';
 
 export const authRouter = Router();
 
+authRouter.post('/signup', validate({ body: signupSchema }), authController.signup);
+authRouter.post('/login', validate({ body: loginSchema }), authController.login);
 authRouter.get('/me', requireAuth, authController.getMe);
-
 authRouter.post('/session', authController.setSession);
 authRouter.post('/logout', authController.logout);
 
