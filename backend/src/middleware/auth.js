@@ -3,7 +3,7 @@ import { usersRepository } from '../modules/users/repository.js';
 import { UnauthorizedError } from '../utils/errors.js';
 
 /**
- * Extracts bearer token from Authorization header.
+ * Extracts bearer token from Authorization header or HTTP cookies.
  * @param {import('express').Request} req
  * @returns {string|null}
  */
@@ -64,7 +64,13 @@ export async function requireAuth(req, res, next) {
     const { data, error } = await supabase.auth.getUser(token);
 
     if (error || !data?.user) {
-      throw new UnauthorizedError(error?.message || 'Invalid or expired authentication token');
+      const isExpired = error?.message?.toLowerCase()?.includes('expired');
+      const errorCode = isExpired ? 'TOKEN_EXPIRED' : 'UNAUTHORIZED';
+      const errorMessage = isExpired
+        ? 'Authentication token has expired'
+        : (error?.message || 'Invalid or expired authentication token');
+
+      throw new UnauthorizedError(errorMessage, errorCode);
     }
 
     const authUser = data.user;
@@ -105,7 +111,13 @@ export async function optionalAuth(req, res, next) {
     const { data, error } = await supabase.auth.getUser(token);
 
     if (error || !data?.user) {
-      throw new UnauthorizedError(error?.message || 'Invalid or expired authentication token');
+      const isExpired = error?.message?.toLowerCase()?.includes('expired');
+      const errorCode = isExpired ? 'TOKEN_EXPIRED' : 'UNAUTHORIZED';
+      const errorMessage = isExpired
+        ? 'Authentication token has expired'
+        : (error?.message || 'Invalid or expired authentication token');
+
+      throw new UnauthorizedError(errorMessage, errorCode);
     }
 
     const authUser = data.user;

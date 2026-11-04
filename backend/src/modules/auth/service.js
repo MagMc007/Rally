@@ -186,10 +186,65 @@ export async function login({ email, password }, db) {
   };
 }
 
+/**
+ * Refreshes user session using a Supabase refresh token.
+ * Rotates the refresh token and returns the refreshed profile and new session.
+ *
+ * @param {string} token Refresh token
+ * @param {import('@prisma/client').PrismaClient|import('@prisma/client').Prisma.TransactionClient} [db]
+ * @returns {Promise<{ user: object, session: object }>}
+ */
+export async function refreshToken(token, db) {
+  if (!token) {
+    throw new UnauthorizedError('Refresh token is required');
+  }
+
+  const { data, error } = await supabase.auth.refreshSession({
+    refresh_token: token,
+  });
+
+  if (error || !data?.session || !data?.user) {
+    throw new UnauthorizedError(error?.message || 'Invalid or expired refresh token');
+  }
+
+  let user = await usersRepository.findById(data.user.id, db);
+
+  if (!user) {
+    const displayName =
+      data.user.user_metadata?.full_name ||
+      data.user.user_metadata?.name ||
+      (data.user.email ? data.user.email.split('@')[0] : 'User');
+
+    user = await usersRepository.upsertFromAuth(
+      {
+        id: data.user.id,
+        name: displayName,
+        role: 'USER',
+      },
+      db
+    );
+  }
+
+  return {
+    user: {
+      id: user.id,
+      email: data.user.email,
+      name: user.name,
+      username: user.username,
+      role: user.role,
+      phone: data.user.phone || data.user.user_metadata?.phone || null,
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt,
+    },
+    session: data.session,
+  };
+}
+
 export const authService = {
   getCurrentUser,
   signup,
   login,
+  refreshToken,
 };
 
 export default authService;

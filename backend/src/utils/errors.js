@@ -22,8 +22,12 @@ export class ValidationError extends AppError {
 }
 
 export class UnauthorizedError extends AppError {
-  constructor(message = 'Authentication required', details = []) {
-    super(401, 'UNAUTHORIZED', message, details);
+  constructor(message = 'Authentication required', codeOrDetails = 'UNAUTHORIZED', details = []) {
+    if (typeof codeOrDetails === 'string') {
+      super(401, codeOrDetails, message, details);
+    } else {
+      super(401, 'UNAUTHORIZED', message, Array.isArray(codeOrDetails) ? codeOrDetails : details);
+    }
   }
 }
 

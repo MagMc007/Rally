@@ -1,5 +1,5 @@
 import { authService } from './service.js';
-import { ValidationError } from '../../utils/errors.js';
+import { ValidationError, UnauthorizedError } from '../../utils/errors.js';
 
 /**
  * Attaches access_token and optional refresh_token cookies to the response.
@@ -82,6 +82,47 @@ export async function login(req, res, next) {
 }
 
 /**
+ * Handles POST /api/auth/refresh
+ * Refreshes session tokens using the httpOnly refresh_token cookie (or body parameter),
+ * rotates tokens, and writes updated cookies.
+ *
+ * @param {import('express').Request} req
+ * @param {import('express').Response} res
+ * @param {import('express').NextFunction} next
+ */
+export async function refresh(req, res, next) {
+  try {
+    const token = req.cookies?.['refresh_token'] || req.body?.refreshToken;
+
+    if (!token) {
+      throw new UnauthorizedError('Refresh token is required');
+    }
+
+    const { user, session } = await authService.refreshToken(token);
+
+    setAuthCookies(res, session);
+
+    res.status(200).json({
+      success: true,
+      data: { user },
+      message: 'Session refreshed successfully',
+    });
+  } catch (error) {
+    const isProduction = process.env.NODE_ENV === 'production';
+    const clearOptions = {
+      httpOnly: true,
+      secure: isProduction,
+      sameSite: isProduction ? 'strict' : 'lax',
+      path: '/',
+    };
+    res.clearCookie('access_token', clearOptions);
+    res.clearCookie('refresh_token', clearOptions);
+
+    next(error);
+  }
+}
+
+/**
  * Handles GET /api/auth/me
  * Returns the current authenticated user's profile.
  *
@@ -145,6 +186,7 @@ export const authController = {
   getMe,
   signup,
   login,
+  refresh,
   logout,
   setSession,
 };

@@ -287,6 +287,70 @@ export const swaggerSpec = {
         },
       },
     },
+    '/api/auth/refresh': {
+      post: {
+        tags: ['Auth'],
+        summary: 'Refresh session cookies and rotate tokens',
+        description:
+          'Uses the httpOnly refresh_token cookie (or request body) to obtain a new access_token and a rotated refresh_token from Supabase Auth.',
+        requestBody: {
+          required: false,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  refreshToken: {
+                    type: 'string',
+                    description: 'Optional refresh token if not provided in cookie',
+                    example: 'd1964147-38e6-4279-9943-98285fb702ec',
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: 'Session refreshed successfully with rotated tokens',
+            headers: {
+              'Set-Cookie': {
+                description: 'Sets updated httpOnly access_token and rotated refresh_token cookies',
+                schema: {
+                  type: 'string',
+                  example: 'access_token=eyJ...; Path=/; HttpOnly; SameSite=Lax',
+                },
+              },
+            },
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    success: { type: 'boolean', example: true },
+                    data: {
+                      type: 'object',
+                      properties: {
+                        user: { $ref: '#/components/schemas/UserProfile' },
+                      },
+                    },
+                    message: { type: 'string', example: 'Session refreshed successfully' },
+                  },
+                },
+              },
+            },
+          },
+          401: {
+            description: 'Invalid, missing, or expired refresh token',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
     '/api/auth/me': {
       get: {
         tags: ['Auth'],

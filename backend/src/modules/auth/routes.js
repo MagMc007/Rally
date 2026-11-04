@@ -8,6 +8,7 @@ export const authRouter = Router();
 
 authRouter.post('/signup', validate({ body: signupSchema }), authController.signup);
 authRouter.post('/login', validate({ body: loginSchema }), authController.login);
+authRouter.post('/refresh', authController.refresh);
 authRouter.get('/me', requireAuth, authController.getMe);
 authRouter.post('/session', authController.setSession);
 authRouter.post('/logout', authController.logout);

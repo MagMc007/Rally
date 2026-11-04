@@ -124,6 +124,21 @@ describe('Auth Module', () => {
         role: 'USER',
       });
     });
+
+    it('should return 401 with TOKEN_EXPIRED code if access token is expired', async () => {
+      vi.spyOn(supabase.auth, 'getUser').mockResolvedValueOnce({
+        data: { user: null },
+        error: { message: 'JWT expired: token has expired' },
+      });
+
+      const res = await request(app)
+        .get('/api/auth/me')
+        .set('Cookie', ['access_token=expired-token']);
+
+      expect(res.status).toBe(401);
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.code).toBe('TOKEN_EXPIRED');
+    });
     it('should return 200 with current user data when authenticated via access_token cookie', async () => {
       const testId = '55555555-5555-5555-5555-555555555555';
 
@@ -394,6 +409,113 @@ describe('Auth Module', () => {
       expect(cookies.some((c) => c.startsWith('access_token='))).toBe(true);
       expect(cookies.some((c) => c.startsWith('refresh_token='))).toBe(true);
       expect(cookies.every((c) => c.includes('HttpOnly'))).toBe(true);
+    });
+  });
+  describe('POST /api/auth/refresh', () => {
+    it('should return 401 if refresh_token is missing from cookies and body', async () => {
+      const res = await request(app).post('/api/auth/refresh');
+
+      expect(res.status).toBe(401);
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.code).toBe('UNAUTHORIZED');
+    });
+
+    it('should return 401 and clear cookies if Supabase rejects the refresh token', async () => {
+      vi.spyOn(supabase.auth, 'refreshSession').mockResolvedValueOnce({
+        data: { user: null, session: null },
+        error: { message: 'Invalid refresh token' },
+      });
+
+      const res = await request(app)
+        .post('/api/auth/refresh')
+        .set('Cookie', ['refresh_token=invalid-refresh-token']);
+
+      expect(res.status).toBe(401);
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.code).toBe('UNAUTHORIZED');
+
+      const cookies = res.headers['set-cookie'];
+      expect(cookies).toBeDefined();
+      expect(cookies.some((c) => c.startsWith('access_token=;'))).toBe(true);
+      expect(cookies.some((c) => c.startsWith('refresh_token=;'))).toBe(true);
+    });
+
+    it('should successfully refresh session with rotated tokens via cookie', async () => {
+      const testId = '44444444-4444-4444-4444-444444444444';
+
+      vi.spyOn(supabase.auth, 'refreshSession').mockResolvedValueOnce({
+        data: {
+          user: {
+            id: testId,
+            email: 'refreshed@example.com',
+            user_metadata: { name: 'Refreshed User' },
+          },
+          session: {
+            access_token: 'new-rotated-access-token',
+            refresh_token: 'new-rotated-refresh-token',
+          },
+        },
+        error: null,
+      });
+
+      vi.spyOn(usersRepository, 'findById').mockResolvedValueOnce({
+        id: testId,
+        name: 'Refreshed User',
+        username: 'refresheduser',
+        role: 'USER',
+        createdAt: new Date('2026-01-01'),
+        updatedAt: new Date('2026-01-02'),
+      });
+
+      const res = await request(app)
+        .post('/api/auth/refresh')
+        .set('Cookie', ['refresh_token=old-valid-refresh-token']);
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.user.email).toBe('refreshed@example.com');
+
+      const cookies = res.headers['set-cookie'];
+      expect(cookies).toBeDefined();
+      expect(cookies.some((c) => c.startsWith('access_token=new-rotated-access-token'))).toBe(true);
+      expect(cookies.some((c) => c.startsWith('refresh_token=new-rotated-refresh-token'))).toBe(true);
+      expect(cookies.every((c) => c.includes('HttpOnly'))).toBe(true);
+    });
+
+    it('should accept refresh token from body as fallback', async () => {
+      const testId = '55555555-5555-5555-5555-555555555555';
+
+      vi.spyOn(supabase.auth, 'refreshSession').mockResolvedValueOnce({
+        data: {
+          user: {
+            id: testId,
+            email: 'fallback@example.com',
+            user_metadata: { name: 'Fallback User' },
+          },
+          session: {
+            access_token: 'body-rotated-access-token',
+            refresh_token: 'body-rotated-refresh-token',
+          },
+        },
+        error: null,
+      });
+
+      vi.spyOn(usersRepository, 'findById').mockResolvedValueOnce({
+        id: testId,
+        name: 'Fallback User',
+        username: 'fallbackuser',
+        role: 'USER',
+        createdAt: new Date('2026-01-01'),
+        updatedAt: new Date('2026-01-02'),
+      });
+
+      const res = await request(app)
+        .post('/api/auth/refresh')
+        .send({ refreshToken: 'body-refresh-token' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.user.email).toBe('fallback@example.com');
     });
   });
 });
