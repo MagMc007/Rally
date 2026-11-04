@@ -120,6 +120,173 @@ export const swaggerSpec = {
         },
       },
     },
+    '/api/auth/signup': {
+      post: {
+        tags: ['Auth'],
+        summary: 'Register a new user account',
+        description:
+          'Creates a new user identity in Supabase Auth, provisions their record in PostgreSQL, and establishes httpOnly session cookies.',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['email', 'password'],
+                properties: {
+                  email: {
+                    type: 'string',
+                    format: 'email',
+                    example: 'jane.doe@example.com',
+                  },
+                  password: {
+                    type: 'string',
+                    format: 'password',
+                    minLength: 6,
+                    example: 'securePassword123',
+                  },
+                  name: {
+                    type: 'string',
+                    example: 'Jane Doe',
+                    description: 'Optional display name (defaults to email username if omitted)',
+                  },
+                  phone: {
+                    type: 'string',
+                    example: '+1234567890',
+                    description: 'Optional contact phone number stored in Supabase auth.users',
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          201: {
+            description: 'User registered successfully',
+            headers: {
+              'Set-Cookie': {
+                description: 'Sets httpOnly access_token and refresh_token cookies',
+                schema: {
+                  type: 'string',
+                  example: 'access_token=eyJ...; Path=/; HttpOnly; SameSite=Lax',
+                },
+              },
+            },
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    success: { type: 'boolean', example: true },
+                    data: {
+                      type: 'object',
+                      properties: {
+                        user: { $ref: '#/components/schemas/UserProfile' },
+                      },
+                    },
+                    message: { type: 'string', example: 'User registered successfully' },
+                  },
+                },
+              },
+            },
+          },
+          400: {
+            description: 'Validation failed (e.g. invalid email or password too short)',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          409: {
+            description: 'User with this email already exists',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/auth/login': {
+      post: {
+        tags: ['Auth'],
+        summary: 'Authenticate user credentials',
+        description:
+          'Verifies user credentials against Supabase Auth, synchronizes their profile, and attaches httpOnly session cookies (access_token and refresh_token).',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['email', 'password'],
+                properties: {
+                  email: {
+                    type: 'string',
+                    format: 'email',
+                    example: 'jane.doe@example.com',
+                  },
+                  password: {
+                    type: 'string',
+                    format: 'password',
+                    example: 'securePassword123',
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: 'Logged in successfully',
+            headers: {
+              'Set-Cookie': {
+                description: 'Sets httpOnly access_token and refresh_token cookies',
+                schema: {
+                  type: 'string',
+                  example: 'access_token=eyJ...; Path=/; HttpOnly; SameSite=Lax',
+                },
+              },
+            },
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    success: { type: 'boolean', example: true },
+                    data: {
+                      type: 'object',
+                      properties: {
+                        user: { $ref: '#/components/schemas/UserProfile' },
+                      },
+                    },
+                    message: { type: 'string', example: 'Logged in successfully' },
+                  },
+                },
+              },
+            },
+          },
+          400: {
+            description: 'Missing email or password',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          401: {
+            description: 'Invalid email or password',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
     '/api/auth/me': {
       get: {
         tags: ['Auth'],

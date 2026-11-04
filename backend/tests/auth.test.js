@@ -206,4 +206,194 @@ describe('Auth Module', () => {
       expect(cookies.some((c) => c.startsWith('refresh_token=;'))).toBe(true);
     });
   });
+  describe('POST /api/auth/signup', () => {
+    it('should return 400 if validation fails (e.g. password too short, invalid email)', async () => {
+      const res = await request(app)
+        .post('/api/auth/signup')
+        .send({ email: 'not-an-email', password: '123' });
+
+      expect(res.status).toBe(400);
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    });
+
+    it('should return 409 if Supabase reports user already registered', async () => {
+      vi.spyOn(supabase.auth, 'signUp').mockResolvedValueOnce({
+        data: { user: null, session: null },
+        error: { message: 'User already registered' },
+      });
+
+      const res = await request(app)
+        .post('/api/auth/signup')
+        .send({
+          email: 'duplicate@example.com',
+          password: 'password123',
+        });
+
+      expect(res.status).toBe(409);
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.code).toBe('CONFLICT');
+    });
+
+    it('should successfully register user, set cookies, and return 201 when session is returned', async () => {
+      const mockAuthUser = {
+        id: '11111111-1111-1111-1111-111111111111',
+        email: 'newuser@example.com',
+        user_metadata: { name: 'New User', phone: '+1234567890' },
+      };
+
+      vi.spyOn(supabase.auth, 'signUp').mockResolvedValueOnce({
+        data: {
+          user: mockAuthUser,
+          session: {
+            access_token: 'new-jwt-access-token',
+            refresh_token: 'new-jwt-refresh-token',
+          },
+        },
+        error: null,
+      });
+
+      vi.spyOn(usersRepository, 'upsertFromAuth').mockResolvedValueOnce({
+        id: mockAuthUser.id,
+        name: 'New User',
+        username: null,
+        role: 'USER',
+        createdAt: new Date('2026-01-01'),
+        updatedAt: new Date('2026-01-01'),
+      });
+
+      const res = await request(app)
+        .post('/api/auth/signup')
+        .send({
+          email: 'newuser@example.com',
+          password: 'password123',
+          name: 'New User',
+          phone: '+1234567890',
+        });
+
+      expect(res.status).toBe(201);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.user.email).toBe('newuser@example.com');
+      expect(res.body.data.user.phone).toBe('+1234567890');
+
+      const cookies = res.headers['set-cookie'];
+      expect(cookies).toBeDefined();
+      expect(cookies.some((c) => c.startsWith('access_token='))).toBe(true);
+      expect(cookies.some((c) => c.startsWith('refresh_token='))).toBe(true);
+    });
+
+    it('should return 201 without cookies if session is null (email confirmation required)', async () => {
+      const mockAuthUser = {
+        id: '22222222-2222-2222-2222-222222222222',
+        email: 'confirm@example.com',
+        user_metadata: { name: 'Confirm User' },
+      };
+
+      vi.spyOn(supabase.auth, 'signUp').mockResolvedValueOnce({
+        data: {
+          user: mockAuthUser,
+          session: null,
+        },
+        error: null,
+      });
+
+      vi.spyOn(usersRepository, 'upsertFromAuth').mockResolvedValueOnce({
+        id: mockAuthUser.id,
+        name: 'Confirm User',
+        username: null,
+        role: 'USER',
+        createdAt: new Date('2026-01-01'),
+        updatedAt: new Date('2026-01-01'),
+      });
+
+      const res = await request(app)
+        .post('/api/auth/signup')
+        .send({
+          email: 'confirm@example.com',
+          password: 'password123',
+          name: 'Confirm User',
+        });
+
+      expect(res.status).toBe(201);
+      expect(res.body.success).toBe(true);
+      expect(res.body.message).toContain('verify your email');
+      expect(res.headers['set-cookie']).toBeUndefined();
+    });
+  });
+
+  describe('POST /api/auth/login', () => {
+    it('should return 400 if validation fails', async () => {
+      const res = await request(app)
+        .post('/api/auth/login')
+        .send({ email: 'bad-email' });
+
+      expect(res.status).toBe(400);
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    });
+
+    it('should return 401 if credentials are invalid', async () => {
+      vi.spyOn(supabase.auth, 'signInWithPassword').mockResolvedValueOnce({
+        data: { user: null, session: null },
+        error: { message: 'Invalid login credentials' },
+      });
+
+      const res = await request(app)
+        .post('/api/auth/login')
+        .send({
+          email: 'user@example.com',
+          password: 'wrongpassword',
+        });
+
+      expect(res.status).toBe(401);
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.code).toBe('UNAUTHORIZED');
+    });
+
+    it('should return 200, set cookies, and return user profile on valid login', async () => {
+      const testId = '33333333-3333-3333-3333-333333333333';
+
+      vi.spyOn(supabase.auth, 'signInWithPassword').mockResolvedValueOnce({
+        data: {
+          user: {
+            id: testId,
+            email: 'valid@example.com',
+            user_metadata: { full_name: 'Valid User' },
+          },
+          session: {
+            access_token: 'valid-login-access-token',
+            refresh_token: 'valid-login-refresh-token',
+          },
+        },
+        error: null,
+      });
+
+      vi.spyOn(usersRepository, 'findById').mockResolvedValueOnce({
+        id: testId,
+        name: 'Valid User',
+        username: 'validuser',
+        role: 'USER',
+        createdAt: new Date('2026-01-01'),
+        updatedAt: new Date('2026-01-02'),
+      });
+
+      const res = await request(app)
+        .post('/api/auth/login')
+        .send({
+          email: 'valid@example.com',
+          password: 'correctpassword',
+        });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.user.email).toBe('valid@example.com');
+      expect(res.body.data.user.name).toBe('Valid User');
+
+      const cookies = res.headers['set-cookie'];
+      expect(cookies).toBeDefined();
+      expect(cookies.some((c) => c.startsWith('access_token='))).toBe(true);
+      expect(cookies.some((c) => c.startsWith('refresh_token='))).toBe(true);
+      expect(cookies.every((c) => c.includes('HttpOnly'))).toBe(true);
+    });
+  });
 });
