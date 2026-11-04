@@ -1,5 +1,5 @@
 import { renderEmail } from '../modules/notifications/renderer.js';
-import { sendMail } from '../integrations/resend/client.js';
+import { sendMail } from '../integrations/smtp/client.js';
 import { updateStatus, findById } from '../modules/notifications/repository.js';
 import {
   EMAIL_QUEUE_NAME,
