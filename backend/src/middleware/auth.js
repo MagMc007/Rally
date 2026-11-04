@@ -7,7 +7,11 @@ import { UnauthorizedError } from '../utils/errors.js';
  * @param {import('express').Request} req
  * @returns {string|null}
  */
-function extractBearerToken(req) {
+function extractToken(req) {
+  if (req.cookies?.['access_token']) {
+    return req.cookies['access_token'];
+  }
+
   const authHeader = req.headers.authorization;
   if (!authHeader) {
     return null;
@@ -51,7 +55,7 @@ async function resolveApplicationUser(authUser) {
  */
 export async function requireAuth(req, res, next) {
   try {
-    const token = extractBearerToken(req);
+    const token = extractToken(req);
 
     if (!token) {
       throw new UnauthorizedError('Authentication token is missing or malformed');
@@ -91,7 +95,7 @@ export async function requireAuth(req, res, next) {
  */
 export async function optionalAuth(req, res, next) {
   try {
-    const token = extractBearerToken(req);
+    const token = extractToken(req);
 
     if (!token) {
       req.user = null;

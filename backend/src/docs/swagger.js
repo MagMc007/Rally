@@ -126,7 +126,7 @@ export const swaggerSpec = {
         summary: 'Current authenticated user profile',
         description:
           'Resolves the authenticated user from the Supabase Bearer token. Triggers an idempotent synchronization upsert into the application schema if the user row is missing.',
-        security: [{ bearerAuth: [] }],
+        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
         responses: {
           200: {
             description: 'Authenticated user profile retrieved successfully',
@@ -147,6 +147,102 @@ export const swaggerSpec = {
             content: {
               'application/json': {
                 schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/auth/session': {
+      post: {
+        tags: ['Auth'],
+        summary: 'Establish session cookies',
+        description:
+          'Receives Supabase access and refresh tokens from the client and sets secure, httpOnly session cookies (access_token and optionally refresh_token).',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['accessToken'],
+                properties: {
+                  accessToken: {
+                    type: 'string',
+                    description: 'Supabase JWT access token',
+                    example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
+                  },
+                  refreshToken: {
+                    type: 'string',
+                    description: 'Supabase refresh token (optional)',
+                    example: 'd1964147-38e6-4279-9943-98285fb702ec',
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: 'Session cookies set successfully',
+            headers: {
+              'Set-Cookie': {
+                description: 'Sets httpOnly access_token and refresh_token cookies',
+                schema: {
+                  type: 'string',
+                  example: 'access_token=eyJ...; Path=/; HttpOnly; SameSite=Lax',
+                },
+              },
+            },
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    success: { type: 'boolean', example: true },
+                    message: { type: 'string', example: 'Session cookie set' },
+                  },
+                },
+              },
+            },
+          },
+          400: {
+            description: 'Access token is required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/auth/logout': {
+      post: {
+        tags: ['Auth'],
+        summary: 'Clear session cookies and log out',
+        description: 'Clears the access_token and refresh_token session cookies.',
+        responses: {
+          200: {
+            description: 'Logged out successfully',
+            headers: {
+              'Set-Cookie': {
+                description: 'Clears access_token and refresh_token cookies',
+                schema: {
+                  type: 'string',
+                  example: 'access_token=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT',
+                },
+              },
+            },
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    success: { type: 'boolean', example: true },
+                    message: { type: 'string', example: 'Logged out successfully' },
+                  },
+                },
               },
             },
           },
@@ -2429,6 +2525,12 @@ export const swaggerSpec = {
         scheme: 'bearer',
         bearerFormat: 'JWT',
         description: 'Provide your Supabase JWT access token: Bearer <token>',
+      },
+      cookieAuth: {
+        type: 'apiKey',
+        in: 'cookie',
+        name: 'access_token',
+        description: 'Session cookie containing the Supabase JWT access token: access_token=<jwt>',
       },
     },
     schemas: {

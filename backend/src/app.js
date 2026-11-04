@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import express from 'express';
+import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import cors from 'cors';
 import { env } from './config/env.js';
@@ -21,6 +22,7 @@ export const app = express();
 
 // 1. Security headers
 app.use(helmet());
+app.use(cookieParser());
 
 // 2. CORS configuration with allowlist
 app.use(

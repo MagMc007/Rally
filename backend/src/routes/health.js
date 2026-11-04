@@ -5,7 +5,7 @@ export const healthRouter = Router();
 
 healthRouter.get('/health', async (req, res, next) => {
   try {
-    // DB ping as required by M1 specification (raw SELECT 1 via tagged template)
+    // DB ping
     await prisma.$queryRaw`SELECT 1 as alive`;
 
     res.status(200).json({

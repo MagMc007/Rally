@@ -124,5 +124,86 @@ describe('Auth Module', () => {
         role: 'USER',
       });
     });
+    it('should return 200 with current user data when authenticated via access_token cookie', async () => {
+      const testId = '55555555-5555-5555-5555-555555555555';
+
+      vi.spyOn(supabase.auth, 'getUser').mockResolvedValueOnce({
+        data: {
+          user: {
+            id: testId,
+            email: 'cookie.user@example.com',
+            user_metadata: { full_name: 'Cookie User' },
+          },
+        },
+        error: null,
+      });
+
+      vi.spyOn(usersRepository, 'findById').mockResolvedValue({
+        id: testId,
+        name: 'Cookie User',
+        username: 'cookieuser',
+        role: 'USER',
+        createdAt: new Date('2026-01-01'),
+        updatedAt: new Date('2026-01-02'),
+      });
+
+      const res = await request(app)
+        .get('/api/auth/me')
+        .set('Cookie', ['access_token=cookie-jwt-token']);
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data).toMatchObject({
+        id: testId,
+        email: 'cookie.user@example.com',
+        name: 'Cookie User',
+        username: 'cookieuser',
+        role: 'USER',
+      });
+    });
+  });
+
+  describe('POST /api/auth/session', () => {
+    it('should return 400 if accessToken is missing', async () => {
+      const res = await request(app).post('/api/auth/session').send({});
+
+      expect(res.status).toBe(400);
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    });
+
+    it('should set httpOnly cookies for access_token and refresh_token', async () => {
+      const res = await request(app)
+        .post('/api/auth/session')
+        .send({
+          accessToken: 'test-access-token',
+          refreshToken: 'test-refresh-token',
+        });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.message).toBe('Session cookie set');
+
+      const cookies = res.headers['set-cookie'];
+      expect(cookies).toBeDefined();
+      expect(cookies.some((c) => c.startsWith('access_token='))).toBe(true);
+      expect(cookies.some((c) => c.startsWith('refresh_token='))).toBe(true);
+      expect(cookies.every((c) => c.includes('HttpOnly'))).toBe(true);
+    });
+  });
+
+  describe('POST /api/auth/logout', () => {
+    it('should clear access_token and refresh_token cookies', async () => {
+      const res = await request(app).post('/api/auth/logout');
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.message).toBe('Logged out successfully');
+
+      const cookies = res.headers['set-cookie'];
+      expect(cookies).toBeDefined();
+      expect(cookies.some((c) => c.startsWith('access_token=;'))).toBe(true);
+      expect(cookies.some((c) => c.startsWith('refresh_token=;'))).toBe(true);
+    });
   });
 });
