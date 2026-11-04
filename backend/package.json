@@ -8,6 +8,7 @@
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
     "queue": "node src/scripts/view-queue.js",
+    "test:smtp": "node src/scripts/test-smtp.js",
     "test": "vitest run",
     "test:watch": "vitest",
     "prisma:generate": "prisma generate",
