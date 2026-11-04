@@ -76,7 +76,7 @@ describe('Chapa API Integration Client', () => {
       expect(calledOptions.method).toBe('POST');
 
       const parsedBody = JSON.parse(calledOptions.body);
-      expect(parsedBody.amount).toBe('250.5');
+      expect(parsedBody.amount).toBe('25050');
       expect(parsedBody.currency).toBe('ETB');
       expect(parsedBody.email).toBe('buyer@example.com');
       expect(parsedBody.first_name).toBe('Abebe');
@@ -144,7 +144,7 @@ describe('Chapa API Integration Client', () => {
             last_name: 'Bikila',
             email: 'buyer@example.com',
             currency: 'ETB',
-            amount: 500,
+            amount: 50000,
             charge: 17.5,
             mode: 'test',
             method: 'telebirr',
@@ -162,7 +162,7 @@ describe('Chapa API Integration Client', () => {
 
       expect(verification).toEqual({
         status: 'success',
-        amount: '500',
+        amount: '500.00',
         currency: 'ETB',
         paymentMethod: 'telebirr',
         reference: 'chapa_ref_998877',
@@ -184,7 +184,7 @@ describe('Chapa API Integration Client', () => {
           status: 'success',
           data: {
             status: 'failed',
-            amount: 500,
+            amount: 50000,
             currency: 'ETB',
             tx_ref: 'rally_failed_order',
           },
@@ -195,7 +195,7 @@ describe('Chapa API Integration Client', () => {
 
       const verification = await verifyPayment('rally_failed_order');
       expect(verification.status).toBe('failed');
-      expect(verification.amount).toBe('500');
+      expect(verification.amount).toBe('500.00');
     });
   });
 
@@ -232,7 +232,7 @@ describe('Chapa API Integration Client', () => {
       expect(calledOptions.method).toBe('POST');
       const body = JSON.parse(calledOptions.body);
       expect(body.tx_ref).toBe('rally_ref_refund');
-      expect(body.amount).toBe('250');
+      expect(body.amount).toBe('25000');
       expect(body.reason).toBe('Event rescheduled');
     });
   });

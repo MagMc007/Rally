@@ -193,7 +193,7 @@ export async function initializePayment(
   }
 
   const payload = {
-    amount: String(amount),
+    amount: String(Math.round(Number(amount) * 100)),
     currency,
     merchant_reference: txRef,
     tx_ref: txRef,
@@ -278,7 +278,10 @@ export async function verifyPayment(txRef, timeoutMs = DEFAULT_CHAPA_TIMEOUT_MS)
 
   return {
     status: (data.status || 'unknown').toLowerCase(),
-    amount: String(data.amount || '0'),
+    amount:
+      typeof data.amount !== 'undefined' && !isNaN(Number(data.amount))
+        ? (Number(data.amount) / 100).toFixed(2)
+        : '0.00',
     currency: data.currency || 'ETB',
     paymentMethod: data.payment_method || data.method || null,
     reference: data.chapa_reference || data.reference || null,
@@ -304,7 +307,7 @@ export async function refundPayment({ txRef, amount, reason }, timeoutMs = DEFAU
 
   const payload = {
     tx_ref: txRef,
-    ...(amount ? { amount: String(amount) } : {}),
+    ...(amount ? { amount: String(Math.round(Number(amount) * 100)) } : {}),
     ...(reason ? { reason } : {}),
   };
 
