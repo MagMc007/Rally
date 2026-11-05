@@ -55,9 +55,9 @@ export function calculateFees(amount, feePercent = DEFAULT_PLATFORM_FEE_PERCENT)
  * @returns {string} Unique transaction reference
  */
 export function generateTransactionReference(orderId) {
-  const orderPrefix = orderId.replace(/-/g, '').slice(0, 8);
+  const orderPrefix = orderId.replace(/-/g, '').slice(0, 6);
   const entropy = crypto.randomBytes(4).toString('hex');
-  return `rally_${orderPrefix}_${entropy}`;
+  return `rly_${orderPrefix}_${entropy}`;
 }
 
 /**

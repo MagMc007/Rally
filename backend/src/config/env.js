@@ -51,12 +51,23 @@ const envSchema = z.object({
     ? z.string().default('mock-qr-signing-secret-minimum-32-chars-long')
     : z.string().min(16, 'QR_SIGNING_SECRET must be at least 16 characters'),
 
-  // Transactional Email (Resend)
-  RESEND_API_KEY: isTest
-    ? z.string().default('re_mock_test_key')
-    : z.string().min(1, 'RESEND_API_KEY is required'),
-  EMAIL_FROM: z.string().email().default('no-reply@rally.events'),
-  ADMIN_NOTIFICATION_EMAIL: z.string().email().default('admin@rally.events'),
+  // Transactional Email (Google SMTP / Nodemailer)
+  EMAIL_HOST: z.string().default('smtp.gmail.com'),
+  EMAIL_PORT: z.coerce.number().default(465),
+  EMAIL_SECURE: z.preprocess((val) => {
+    if (typeof val === 'string') return val.toLowerCase() === 'true';
+    if (typeof val === 'boolean') return val;
+    return undefined;
+  }, z.boolean().default(true)),
+  EMAIL_USER: isTest
+    ? z.string().default('mock-smtp-user@gmail.com')
+    : z.string().default(''),
+  EMAIL_PASS: isTest
+    ? z.string().default('mock-smtp-password')
+    : z.string().default(''),
+  EMAIL_FROM: z.string().min(1).default('Rally <no-reply@rally.events>'),
+  ADMIN_NOTIFICATION_EMAIL: z.string().min(1).default('admin@rally.events'),
+
   // Platform settings
   HOLD_MINUTES: z.coerce.number().default(10),
 });

@@ -1,5 +1,5 @@
 import { renderEmail } from '../modules/notifications/renderer.js';
-import { sendMail } from '../integrations/resend/client.js';
+import { sendMail } from '../integrations/smtp/client.js';
 import { updateStatus, findById } from '../modules/notifications/repository.js';
 import {
   EMAIL_QUEUE_NAME,
@@ -8,31 +8,37 @@ import {
 } from '../modules/notifications/constants.js';
 import { registerWorker } from './queue.js';
 import { logger } from '../utils/logger.js';
+import { env } from '../config/env.js';
 
 /**
- * Strips sensitive keys or headers from error messages before logging or persistence.
+ * Strips sensitive keys, credentials or passwords from error messages before logging or persistence.
  *
  * @param {*} err
  * @returns {string}
  */
 function sanitizeErrorMessage(err) {
   if (!err) return 'Unknown notification dispatch error';
-  const raw = err.message || String(err);
-  return raw.replace(/re_[a-zA-Z0-9_-]+/g, 're_***');
+  let raw = err.message || String(err);
+  if (env.EMAIL_PASS) {
+    raw = raw.split(env.EMAIL_PASS).join('***');
+  }
+  return raw;
 }
 
 /**
  * Processes a single background email job: renders the template, dispatches
  * via the email provider, and updates delivery tracking in the database.
+ * Handles both single job objects and pg-boss v12 batch job arrays.
  *
- * @param {Object} job - Queue job object containing payload in job.data
+ * @param {Object|Array} job - Queue job object or batch array
  * @returns {Promise<{ success: boolean, messageId?: string }>}
  */
 export async function processEmailJob(job) {
-  const { notificationLogId, template, to, data = {}, attachments = [] } = job.data || {};
+  const actualJob = Array.isArray(job) ? job[0] : job;
+  const { notificationLogId, template, to, data = {}, attachments = [] } = actualJob?.data || {};
 
   logger.info(
-    { jobId: job.id, template, recipient: to, notificationLogId },
+    { jobId: actualJob?.id, template, recipient: to, notificationLogId },
     'Processing outbound email notification job'
   );
 
@@ -77,7 +83,7 @@ export async function processEmailJob(job) {
     }
 
     logger.info(
-      { jobId: job.id, messageId: sendResult.id, recipient: to, template },
+      { jobId: actualJob?.id, messageId: sendResult.id, recipient: to, template },
       'Email notification successfully dispatched'
     );
 
@@ -104,7 +110,7 @@ export async function processEmailJob(job) {
     if (isExhausted) {
       logger.error(
         {
-          jobId: job.id,
+          jobId: actualJob?.id,
           recipient: to,
           template,
           attempts: attemptsCount,
@@ -115,7 +121,7 @@ export async function processEmailJob(job) {
     } else {
       logger.warn(
         {
-          jobId: job.id,
+          jobId: actualJob?.id,
           recipient: to,
           template,
           attempt: attemptsCount,

@@ -36,7 +36,7 @@ export async function enqueueNotification({
 }) {
   const recipient = Array.isArray(to) ? to.join(', ') : to;
 
-  // 1. Deduplication check (Gap G12 compliance): check if already recorded
+  // 1. Deduplication check if already recorded
   if (userId && entityId && type) {
     const existing = await findExistingLog({ userId, entityId, type });
     if (existing) {
