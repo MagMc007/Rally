@@ -8,6 +8,7 @@ import * as inventory from '../orders/inventory.js';
 import * as chapaClient from '../../integrations/chapa/client.js';
 import * as ticketService from '../tickets/service.js';
 import * as auditService from '../audit/service.js';
+import { registerCancellationSubscriber } from '../events/service.js';
 import { notify } from '../notifications/service.js';
 import { buildPaginationMeta } from '../../utils/pagination.js';
 import { AUDIT_ACTIONS, AUDIT_ENTITIES } from '../audit/constants.js';
@@ -1370,6 +1371,124 @@ export async function processApprovedRefundBatch(limit = DEFAULT_REFUND_BATCH_SI
   return { processed: batch.length, succeeded, failed };
 }
 
+/**
+ * Cascade domain handler invoked within an event cancellation transaction.
+ * Automatically generates pre-approved refund records for all paid orders
+ * and cancels active tickets.
+ *
+ * @param {object} params
+ * @param {string} params.eventId UUID of the cancelled event
+ * @param {import('@prisma/client').Prisma.TransactionClient} params.tx Active transaction client
+ * @param {string} [params.cancellationReason] Cancellation explanation
+ * @param {string} params.actorId Actor initiating the cancellation
+ */
+export async function handleEventCancellationRefunds({
+  eventId,
+  tx,
+  cancellationReason,
+  actorId,
+}) {
+  logger.info(
+    { eventId, actorId },
+    'Executing event cancellation refund cascade hook'
+  );
+
+  // 1. Invalidate active check-in tickets for the cancelled event
+  await tx.ticket.updateMany({
+    where: { eventId },
+    data: { status: 'CANCELLED' },
+  });
+
+  // 2. Invalidate any pending holds for this event
+  await tx.order.updateMany({
+    where: {
+      status: 'PENDING',
+      ticketType: { eventId },
+    },
+    data: { status: 'CANCELLED' },
+  });
+
+  // 3. Retrieve all paid orders belonging to the cancelled event
+  const paidOrders = await tx.order.findMany({
+    where: {
+      status: 'PAID',
+      ticketType: { eventId },
+    },
+    include: {
+      payments: {
+        where: { status: PAYMENT_STATUS.SUCCESS },
+        take: 1,
+      },
+      refunds: {
+        where: {
+          status: {
+            in: [REFUND_STATUS.REQUESTED, REFUND_STATUS.APPROVED, REFUND_STATUS.PROCESSED],
+          },
+        },
+        take: 1,
+      },
+    },
+  });
+
+  const reasonText = `Event cancelled by organizer: ${cancellationReason || 'No reason provided'}`;
+
+  for (const order of paidOrders) {
+    const payment = order.payments[0];
+    if (!payment) continue;
+
+    const existingRefund = order.refunds[0];
+    if (existingRefund) {
+      if (existingRefund.status === REFUND_STATUS.REQUESTED) {
+        await tx.refund.update({
+          where: { id: existingRefund.id },
+          data: {
+            status: REFUND_STATUS.APPROVED,
+            reviewedBy: actorId,
+            reviewedAt: new Date(),
+            reason: reasonText,
+          },
+        });
+      }
+    } else {
+      await tx.refund.create({
+        data: {
+          orderId: order.id,
+          paymentId: payment.id,
+          requestedBy: actorId,
+          amount: payment.amount,
+          reason: reasonText,
+          status: REFUND_STATUS.APPROVED,
+          reviewedBy: actorId,
+          reviewedAt: new Date(),
+        },
+      });
+    }
+
+    await auditService.log(
+      {
+        userId: actorId,
+        action: AUDIT_ACTIONS.REFUND_APPROVED,
+        entityType: AUDIT_ENTITIES.ORDER,
+        entityId: order.id,
+        metadata: {
+          eventCancellation: true,
+          eventId,
+          paymentId: payment.id,
+        },
+      },
+      tx
+    );
+  }
+
+  logger.info(
+    { eventId, paidOrdersCount: paidOrders.length },
+    'Event cancellation cascade successfully created/approved refunds'
+  );
+}
+
+// Automatically subscribe to event cancellations on module initialization
+registerCancellationSubscriber(handleEventCancellationRefunds);
+
 export default {
   calculateFees,
   generateTransactionReference,
@@ -1384,4 +1503,5 @@ export default {
   directRefund,
   listRefunds,
   processApprovedRefundBatch,
+  handleEventCancellationRefunds,
 };

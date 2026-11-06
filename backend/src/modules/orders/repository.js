@@ -27,6 +27,10 @@ const ORDER_INCLUDE = {
       },
     },
   },
+  refunds: {
+    orderBy: { createdAt: 'desc' },
+    take: 1,
+  },
 };
 
 /**

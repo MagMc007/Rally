@@ -7,7 +7,9 @@ import {
   rejectRefund,
   directRefund,
   listRefunds,
+  handleEventCancellationRefunds,
 } from '../src/modules/payments/service.js';
+import { formatOrderResponse } from '../src/modules/orders/service.js';
 import * as paymentRepository from '../src/modules/payments/repository.js';
 import * as orderRepository from '../src/modules/orders/repository.js';
 import * as inventory from '../src/modules/orders/inventory.js';
@@ -406,5 +408,111 @@ describe('Refunds Domain Service', () => {
       expect(result.meta.page).toBe(1);
     });
   });
+
+  describe('formatOrderResponse refund projection', () => {
+    it('should include refund object when order has an associated refund', () => {
+      const orderWithRefund = {
+        id: 'o-ref-1',
+        userId: mockUser.id,
+        ticketTypeId: 'tt-1',
+        quantity: 1,
+        totalAmount: new Prisma.Decimal('100.00'),
+        status: 'REFUNDED',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        refunds: [
+          {
+            id: 'r-1',
+            status: 'PROCESSED',
+            amount: new Prisma.Decimal('100.00'),
+            reason: 'Customer request',
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          },
+        ],
+      };
+
+      const formatted = formatOrderResponse(orderWithRefund);
+      expect(formatted.refund).toBeDefined();
+      expect(formatted.refund.id).toBe('r-1');
+      expect(formatted.refund.status).toBe('PROCESSED');
+      expect(formatted.refund.amount).toBe('100.00');
+    });
+
+    it('should set refund to null when order has no refunds', () => {
+      const orderWithoutRefund = {
+        id: 'o-noref-1',
+        userId: mockUser.id,
+        ticketTypeId: 'tt-1',
+        quantity: 1,
+        totalAmount: new Prisma.Decimal('100.00'),
+        status: 'PAID',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        refunds: [],
+      };
+
+      const formatted = formatOrderResponse(orderWithoutRefund);
+      expect(formatted.refund).toBeNull();
+    });
+  });
+
+  describe('handleEventCancellationRefunds', () => {
+    it('should auto-create APPROVED refund records and invalidate tickets', async () => {
+      const mockTx = {
+        ticket: {
+          updateMany: vi.fn().mockResolvedValue({ count: 5 }),
+        },
+        order: {
+          updateMany: vi.fn().mockResolvedValue({ count: 2 }),
+          findMany: vi.fn().mockResolvedValue([
+            {
+              id: 'ord-cancel-1',
+              payments: [
+                {
+                  id: 'pay-cancel-1',
+                  amount: new Prisma.Decimal('500.00'),
+                  status: PAYMENT_STATUS.SUCCESS,
+                },
+              ],
+              refunds: [],
+            },
+          ]),
+        },
+        refund: {
+          create: vi.fn().mockResolvedValue({ id: 'ref-created-cancel' }),
+        },
+      };
+
+      await handleEventCancellationRefunds({
+        eventId: 'evt-cancelled-id',
+        tx: mockTx,
+        cancellationReason: 'Artist unavailable',
+        actorId: mockAdmin.id,
+      });
+
+      expect(mockTx.ticket.updateMany).toHaveBeenCalledWith({
+        where: { eventId: 'evt-cancelled-id' },
+        data: { status: 'CANCELLED' },
+      });
+
+      expect(mockTx.order.updateMany).toHaveBeenCalledWith({
+        where: {
+          status: 'PENDING',
+          ticketType: { eventId: 'evt-cancelled-id' },
+        },
+        data: { status: 'CANCELLED' },
+      });
+
+      expect(mockTx.refund.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          orderId: 'ord-cancel-1',
+          paymentId: 'pay-cancel-1',
+          status: REFUND_STATUS.APPROVED,
+        }),
+      });
+    });
+  });
 });
+
 
