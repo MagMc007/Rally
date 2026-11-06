@@ -233,6 +233,234 @@ export async function findStalePendingPayments(staleMinutes = 15, limit = 50, tx
   `;
 }
 
+/**
+ * Standard relational projection for refund queries.
+ */
+export const REFUND_INCLUDE = {
+  order: {
+    include: {
+      user: {
+        select: {
+          id: true,
+          name: true,
+          username: true,
+        },
+      },
+      ticketType: {
+        include: {
+          event: {
+            select: {
+              id: true,
+              title: true,
+              location: true,
+              startAt: true,
+              endAt: true,
+              organizerId: true,
+            },
+          },
+        },
+      },
+      tickets: {
+        select: {
+          id: true,
+          ticketCode: true,
+          status: true,
+          checkedInAt: true,
+        },
+      },
+    },
+  },
+  payment: true,
+  requester: {
+    select: {
+      id: true,
+      name: true,
+      username: true,
+    },
+  },
+  reviewer: {
+    select: {
+      id: true,
+      name: true,
+      username: true,
+    },
+  },
+};
+
+/**
+ * Creates a new refund record.
+ *
+ * @param {object} data
+ * @param {string} data.orderId UUID of the order
+ * @param {string} data.paymentId UUID of the payment
+ * @param {string} data.requestedBy UUID of requesting user
+ * @param {import('@prisma/client').Prisma.Decimal|string|number} data.amount Refund amount
+ * @param {string} data.reason Explanation for refund request
+ * @param {string} [data.status='REQUESTED'] Initial refund status
+ * @param {string} [data.reviewedBy] UUID of reviewer if pre-approved
+ * @param {Date} [data.reviewedAt] Timestamp of review
+ * @param {string} [data.rejectionReason] Reason if rejected
+ * @param {string} [data.chapaRefundRef] External gateway reference
+ * @param {object} [db=prisma] Database client or transaction instance
+ * @returns {Promise<object>} Created refund record
+ */
+export async function createRefund(data, db = prisma) {
+  return db.refund.create({
+    data: {
+      orderId: data.orderId,
+      paymentId: data.paymentId,
+      requestedBy: data.requestedBy,
+      amount: data.amount,
+      reason: data.reason,
+      status: data.status || 'REQUESTED',
+      reviewedBy: data.reviewedBy || null,
+      reviewedAt: data.reviewedAt || null,
+      rejectionReason: data.rejectionReason || null,
+      chapaRefundRef: data.chapaRefundRef || null,
+    },
+    include: REFUND_INCLUDE,
+  });
+}
+
+/**
+ * Finds a single refund record by its UUID.
+ *
+ * @param {string} id UUID of the refund
+ * @param {object} [db=prisma] Database client or transaction instance
+ * @returns {Promise<object|null>} Refund record or null
+ */
+export async function findRefundById(id, db = prisma) {
+  return db.refund.findUnique({
+    where: { id },
+    include: REFUND_INCLUDE,
+  });
+}
+
+/**
+ * Finds an active open refund (REQUESTED or APPROVED) for a given payment.
+ *
+ * @param {string} paymentId UUID of the payment
+ * @param {object} [db=prisma] Database client or transaction instance
+ * @returns {Promise<object|null>} Existing open refund or null
+ */
+export async function findOpenRefundByPaymentId(paymentId, db = prisma) {
+  return db.refund.findFirst({
+    where: {
+      paymentId,
+      status: {
+        in: ['REQUESTED', 'APPROVED'],
+      },
+    },
+    include: REFUND_INCLUDE,
+  });
+}
+
+/**
+ * Retrieves a paginated list of refund requests with optional status filtering.
+ *
+ * @param {object} params
+ * @param {string} [params.status] Optional filter by RefundStatus
+ * @param {number} [params.page=1] Page number
+ * @param {number} [params.limit=20] Items per page
+ * @param {object} [db=prisma] Database client or transaction instance
+ * @returns {Promise<{ refunds: Array<object>, total: number, page: number, limit: number }>}
+ */
+export async function findRefundsPaginated({ status, page = 1, limit = 20 } = {}, db = prisma) {
+  const where = status ? { status } : {};
+  const offset = (page - 1) * limit;
+
+  const [total, refunds] = await Promise.all([
+    db.refund.count({ where }),
+    db.refund.findMany({
+      where,
+      take: limit,
+      skip: offset,
+      orderBy: { createdAt: 'desc' },
+      include: REFUND_INCLUDE,
+    }),
+  ]);
+
+  return { refunds, total, page, limit };
+}
+
+/**
+ * Updates an existing refund record.
+ *
+ * @param {string} id UUID of the refund
+ * @param {object} data Fields to update
+ * @param {object} [db=prisma] Database client or transaction instance
+ * @returns {Promise<object>} Updated refund record
+ */
+export async function updateRefund(id, data, db = prisma) {
+  return db.refund.update({
+    where: { id },
+    data,
+    include: REFUND_INCLUDE,
+  });
+}
+
+/**
+ * Acquires an exclusive row lock on a refund record within an active transaction.
+ *
+ * @param {string} id UUID of the refund
+ * @param {object} tx Prisma transaction client
+ * @returns {Promise<object|null>} Locked refund record with camelCase fields
+ */
+export async function lockRefundById(id, tx) {
+  const rows = await tx.$queryRaw`
+    SELECT 
+      id, 
+      order_id AS "orderId", 
+      payment_id AS "paymentId", 
+      requested_by AS "requestedBy", 
+      amount, 
+      reason, 
+      status, 
+      reviewed_by AS "reviewedBy", 
+      reviewed_at AS "reviewedAt", 
+      rejection_reason AS "rejectionReason", 
+      chapa_refund_ref AS "chapaRefundRef", 
+      created_at AS "createdAt", 
+      updated_at AS "updatedAt"
+    FROM refunds
+    WHERE id = ${id}::uuid
+    FOR UPDATE
+  `;
+
+  return rows[0] || null;
+}
+
+/**
+ * Fetches and locks a batch of APPROVED refunds for asynchronous gateway processing.
+ *
+ * @param {number} [limit=20] Batch size
+ * @param {object} tx Prisma transaction client
+ * @returns {Promise<Array<object>>} Batch of locked approved refunds
+ */
+export async function lockApprovedRefundsBatch(limit = 20, tx) {
+  return tx.$queryRaw`
+    SELECT 
+      id, 
+      order_id AS "orderId", 
+      payment_id AS "paymentId", 
+      requested_by AS "requestedBy", 
+      amount, 
+      reason, 
+      status, 
+      reviewed_by AS "reviewedBy", 
+      reviewed_at AS "reviewedAt", 
+      rejection_reason AS "rejectionReason", 
+      chapa_refund_ref AS "chapaRefundRef", 
+      created_at AS "createdAt", 
+      updated_at AS "updatedAt"
+    FROM refunds
+    WHERE status = 'APPROVED'
+    ORDER BY created_at ASC
+    LIMIT ${limit}
+    FOR UPDATE SKIP LOCKED
+  `;
+}
+
 export default {
   getDatabaseTime,
   getPlatformFeePercent,
@@ -244,4 +472,12 @@ export default {
   lockPaymentById,
   updatePayment,
   findStalePendingPayments,
+  REFUND_INCLUDE,
+  createRefund,
+  findRefundById,
+  findOpenRefundByPaymentId,
+  findRefundsPaginated,
+  updateRefund,
+  lockRefundById,
+  lockApprovedRefundsBatch,
 };
