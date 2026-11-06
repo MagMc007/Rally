@@ -89,6 +89,34 @@ export function formatOrderResponse(order) {
         ? order.updatedAt.toISOString()
         : order.updatedAt,
     ticketType: formattedTicketType,
+    refund: (() => {
+      const latestRefund = Array.isArray(order.refunds)
+        ? order.refunds[0]
+        : order.refund || null;
+      if (!latestRefund) return null;
+
+      const refundAmountStr =
+        latestRefund.amount instanceof Prisma.Decimal
+          ? latestRefund.amount.toFixed(2)
+          : Number(latestRefund.amount || 0).toFixed(2);
+
+      return {
+        id: latestRefund.id,
+        status: latestRefund.status,
+        amount: refundAmountStr,
+        reason: latestRefund.reason,
+        rejectionReason: latestRefund.rejectionReason || null,
+        chapaRefundRef: latestRefund.chapaRefundRef || null,
+        createdAt:
+          latestRefund.createdAt instanceof Date
+            ? latestRefund.createdAt.toISOString()
+            : latestRefund.createdAt,
+        updatedAt:
+          latestRefund.updatedAt instanceof Date
+            ? latestRefund.updatedAt.toISOString()
+            : latestRefund.updatedAt,
+      };
+    })(),
   };
 }
 

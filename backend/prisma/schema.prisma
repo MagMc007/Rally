@@ -29,6 +29,8 @@ model User {
   reviewedVerifications  OrganizerVerification[] @relation("AdminReviews")
   events                 Event[]                 @relation("OrganizerEvents")
   orders                 Order[]
+  refundsRequested       Refund[]                @relation("RefundRequester")
+  refundsReviewed        Refund[]                @relation("RefundReviewer")
 
   @@index([role])
   @@map("users")
@@ -210,6 +212,7 @@ model Order {
   ticketType   TicketType  @relation(fields: [ticketTypeId], references: [id], onDelete: Restrict)
   payments     Payment[]
   tickets      Ticket[]
+  refunds      Refund[]
 
   @@index([userId])
   @@index([ticketTypeId])
@@ -240,6 +243,7 @@ model Payment {
   updatedAt       DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
 
   order           Order         @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  refunds         Refund[]
 
   @@index([orderId])
   @@index([status, paidAt])
@@ -281,5 +285,43 @@ model Ticket {
   @@index([eventId, status])
   @@map("tickets")
 }
+
+enum RefundStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  PROCESSED
+  FAILED
+
+  @@map("refund_status")
+}
+
+model Refund {
+  id              String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderId         String       @map("order_id") @db.Uuid
+  paymentId       String       @map("payment_id") @db.Uuid
+  requestedBy     String       @map("requested_by") @db.Uuid
+  amount          Decimal      @db.Decimal(12, 2)
+  reason          String       @db.Text
+  status          RefundStatus @default(REQUESTED)
+  reviewedBy      String?      @map("reviewed_by") @db.Uuid
+  reviewedAt      DateTime?    @map("reviewed_at") @db.Timestamp(6)
+  rejectionReason String?      @map("rejection_reason") @db.Text
+  chapaRefundRef  String?      @map("chapa_refund_ref") @db.VarChar(255)
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt       DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+
+  order           Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  payment         Payment      @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  requester       User         @relation("RefundRequester", fields: [requestedBy], references: [id], onDelete: Cascade)
+  reviewer        User?        @relation("RefundReviewer", fields: [reviewedBy], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([paymentId])
+  @@index([requestedBy])
+  @@index([status])
+  @@map("refunds")
+}
+
 
 

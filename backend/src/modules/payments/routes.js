@@ -5,6 +5,7 @@ import * as paymentController from './controller.js';
 import {
   initiatePaymentSchema,
   getPaymentSchema,
+  requestRefundSchema,
 } from './validation.js';
 
 export const paymentsRouter = Router();
@@ -23,7 +24,15 @@ paymentsRouter.post(
   paymentController.initiatePayment
 );
 
-// 3. Retrieve payment details and status
+// 3. Request a customer refund or execute direct admin refund
+paymentsRouter.post(
+  '/:id/refund',
+  requireAuth,
+  validate(requestRefundSchema),
+  paymentController.requestOrDirectRefund
+);
+
+// 4. Retrieve payment details and status
 paymentsRouter.get(
   '/:id',
   requireAuth,
