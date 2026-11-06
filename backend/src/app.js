@@ -16,6 +16,7 @@ import { eventsRouter } from './modules/events/routes.js';
 import { ticketTypesRouter, ticketsRouter } from './modules/tickets/routes.js';
 import { ordersRouter } from './modules/orders/routes.js';
 import { paymentsRouter } from './modules/payments/routes.js';
+import { adminRouter } from './modules/admin/routes.js';
 import { handleWebhook } from './modules/payments/controller.js';
 import { swaggerSpec, swaggerUi } from './docs/swagger.js';
 
@@ -105,6 +106,7 @@ app.use('/api/ticket-types', ticketTypesRouter);
 app.use('/api/tickets', ticketsRouter);
 app.use('/api/orders', ordersRouter);
 app.use('/api/payments', paymentsRouter);
+app.use('/api/admin', adminRouter);
 // Webhook route alias for external gateway (Chapa configured endpoint)
 app.post('/api/webhooks/chapa', handleWebhook);
 

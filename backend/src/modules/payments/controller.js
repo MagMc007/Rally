@@ -69,8 +69,48 @@ export async function handleWebhook(req, res, next) {
   }
 }
 
+/**
+ * Handles POST /api/payments/:id/refund
+ * Requests a customer refund or executes an immediate administrative refund.
+ */
+export async function requestOrDirectRefund(req, res, next) {
+  try {
+    const paymentId = req.params.id;
+    const { reason } = req.body;
+
+    if (req.user.role === 'ADMIN') {
+      const result = await paymentService.directRefund({
+        paymentId,
+        adminUser: req.user,
+        reason,
+        auditContext: req.auditContext,
+      });
+
+      return res.status(200).json({
+        success: true,
+        data: result,
+      });
+    }
+
+    const result = await paymentService.requestRefund({
+      paymentId,
+      callerUser: req.user,
+      reason,
+      auditContext: req.auditContext,
+    });
+
+    res.status(201).json({
+      success: true,
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
 export default {
   initiatePayment,
   getPaymentById,
   handleWebhook,
+  requestOrDirectRefund,
 };
