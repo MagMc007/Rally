@@ -1839,7 +1839,8 @@ export const swaggerSpec = {
           },
         },
       },
-      '/api/events/{eventId}/ticket-types': {
+    },
+    '/api/events/{eventId}/ticket-types': {
         post: {
           tags: ['Tickets'],
           summary: 'Create a new ticket tier for an event',
@@ -2751,7 +2752,298 @@ export const swaggerSpec = {
         },
       },
     },
-  },
+    '/api/payments/{id}/refund': {
+      post: {
+        tags: ['Payments'],
+        summary: 'Request a refund or execute direct admin refund',
+        description:
+          'Submits a refund request for a paid order. Customers may submit requests for events that have not started and have zero used tickets. Administrators calling this endpoint will create and automatically execute a direct refund through Chapa.',
+        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            description: 'UUID of the payment to be refunded',
+            schema: { type: 'string', format: 'uuid' },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/RequestRefundPayload' },
+            },
+          },
+        },
+        responses: {
+          201: {
+            description: 'Refund request submitted successfully (Customer flow)',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/RefundEnvelope' },
+              },
+            },
+          },
+          200: {
+            description: 'Direct refund executed successfully (Admin flow)',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/RefundEnvelope' },
+              },
+            },
+          },
+          400: {
+            description: 'Validation failed or missing reason',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: "Forbidden: customer cannot refund another user's order",
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          404: {
+            description: 'Payment record not found',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          409: {
+            description:
+              'Conflict: payment not SUCCESS, order not PAID, open refund exists, or tickets already used',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/admin/refunds': {
+      get: {
+        tags: ['Admin'],
+        summary: 'List refund requests with filters and pagination',
+        description:
+          'Retrieves a paginated list of refund requests for administrative review. Supports filtering by RefundStatus (REQUESTED, APPROVED, REJECTED, PROCESSED, FAILED).',
+        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+        parameters: [
+          {
+            name: 'status',
+            in: 'query',
+            required: false,
+            description: 'Filter refunds by status',
+            schema: {
+              type: 'string',
+              enum: ['REQUESTED', 'APPROVED', 'REJECTED', 'PROCESSED', 'FAILED'],
+            },
+          },
+          {
+            name: 'page',
+            in: 'query',
+            required: false,
+            description: 'Page index (1-based)',
+            schema: { type: 'integer', minimum: 1, default: 1 },
+          },
+          {
+            name: 'limit',
+            in: 'query',
+            required: false,
+            description: 'Number of items per page',
+            schema: { type: 'integer', minimum: 1, maximum: 100, default: 20 },
+          },
+        ],
+        responses: {
+          200: {
+            description: 'Paginated list of refund requests',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/RefundListEnvelope' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Forbidden: Administrator privileges required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/admin/refunds/{id}/approve': {
+      post: {
+        tags: ['Admin'],
+        summary: 'Approve and execute a refund request',
+        description:
+          'Approves a pending refund request using the 3-phase execution architecture: locks database state, executes the payout via Chapa API outside the transaction, and finalizes database status, invalidating tickets and releasing ticket inventory.',
+        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            description: 'UUID of the refund request to approve',
+            schema: { type: 'string', format: 'uuid' },
+          },
+        ],
+        responses: {
+          200: {
+            description: 'Refund approved and executed successfully',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/RefundEnvelope' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Forbidden: Administrator privileges required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          404: {
+            description: 'Refund record not found',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          409: {
+            description:
+              'Conflict: refund already processed/rejected or tickets already checked in',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          502: {
+            description: 'Payment gateway execution failure (retryable by admin)',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/admin/refunds/{id}/reject': {
+      post: {
+        tags: ['Admin'],
+        summary: 'Reject a refund request with explanation',
+        description:
+          'Rejects a pending refund request with a mandatory explanation. Dispatches a notification email to the customer with reviewer notes.',
+        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            description: 'UUID of the refund request to reject',
+            schema: { type: 'string', format: 'uuid' },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/RejectRefundPayload' },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: 'Refund request rejected successfully',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/RefundEnvelope' },
+              },
+            },
+          },
+          400: {
+            description:
+              'Validation failed: rejectionReason is required (min 5 characters)',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Forbidden: Administrator privileges required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          404: {
+            description: 'Refund record not found',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          409: {
+            description: 'Conflict: refund is not in REQUESTED status',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
   },
   components: {
     securitySchemes: {
@@ -4153,6 +4445,75 @@ export const swaggerSpec = {
         properties: {
           success: { type: 'boolean', example: true },
           data: { $ref: '#/components/schemas/PaymentDetails' },
+        },
+      },
+      RequestRefundPayload: {
+        type: 'object',
+        required: ['reason'],
+        properties: {
+          reason: {
+            type: 'string',
+            minLength: 5,
+            maxLength: 1000,
+            example: 'Unable to attend due to emergency scheduling conflict',
+          },
+        },
+      },
+      RejectRefundPayload: {
+        type: 'object',
+        required: ['rejectionReason'],
+        properties: {
+          rejectionReason: {
+            type: 'string',
+            minLength: 5,
+            maxLength: 1000,
+            example: 'Tickets have passed the permissible refund cutoff window',
+          },
+        },
+      },
+      RefundDetails: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', format: 'uuid' },
+          orderId: { type: 'string', format: 'uuid' },
+          paymentId: { type: 'string', format: 'uuid' },
+          requestedBy: { type: 'string', format: 'uuid' },
+          amount: { type: 'string', example: '250.00' },
+          currency: { type: 'string', example: 'ETB' },
+          reason: { type: 'string', example: 'Unable to attend event' },
+          status: {
+            type: 'string',
+            enum: ['REQUESTED', 'APPROVED', 'REJECTED', 'PROCESSED', 'FAILED'],
+            example: 'PROCESSED',
+          },
+          reviewedBy: { type: 'string', format: 'uuid', nullable: true },
+          reviewedAt: { type: 'string', format: 'date-time', nullable: true },
+          rejectionReason: { type: 'string', nullable: true },
+          chapaRefundRef: {
+            type: 'string',
+            nullable: true,
+            example: 'chapa_ref_12345',
+          },
+          createdAt: { type: 'string', format: 'date-time' },
+          updatedAt: { type: 'string', format: 'date-time' },
+        },
+      },
+      RefundEnvelope: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: true },
+          data: { $ref: '#/components/schemas/RefundDetails' },
+        },
+      },
+      RefundListEnvelope: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: true },
+          data: {
+            type: 'array',
+            items: { $ref: '#/components/schemas/RefundDetails' },
+          },
+          meta: { $ref: '#/components/schemas/PaginationMeta' },
         },
       },
     },
