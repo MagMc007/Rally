@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { prisma } from '../../database/client.js';
 
 /**
@@ -163,6 +164,504 @@ export async function atomicUpdateStatus({ id, expectedStatus, data }, db = pris
   });
 }
 
+/**
+ * Retrieves high-level business metrics across all events owned by an organizer.
+ *
+ * @param {string} organizerId Organizer user UUID
+ * @param {import('@prisma/client').PrismaClient|import('@prisma/client').Prisma.TransactionClient} [db=prisma]
+ * @returns {Promise<object>}
+ */
+export async function getOrganizerOverview(organizerId, db = prisma) {
+  const [
+    totalEvents,
+    upcomingEvents,
+    eventsByStatus,
+    ticketsSold,
+    successfulPayments,
+    refundedPayments,
+    refundsCount,
+  ] = await Promise.all([
+    db.event.count({
+      where: { organizerId },
+    }),
+    db.event.count({
+      where: {
+        organizerId,
+        status: 'PUBLISHED',
+        startAt: { gt: new Date() },
+      },
+    }),
+    db.event.groupBy({
+      by: ['status'],
+      where: { organizerId },
+      _count: { id: true },
+    }),
+    db.ticket.count({
+      where: {
+        event: { organizerId },
+        status: { in: ['VALID', 'USED'] },
+      },
+    }),
+    db.payment.aggregate({
+      where: {
+        order: { ticketType: { event: { organizerId } } },
+        status: 'SUCCESS',
+      },
+      _sum: {
+        amount: true,
+        platformFee: true,
+        organizerAmount: true,
+      },
+      _count: { id: true },
+    }),
+    db.payment.aggregate({
+      where: {
+        order: { ticketType: { event: { organizerId } } },
+        status: 'REFUNDED',
+      },
+      _sum: {
+        amount: true,
+      },
+      _count: { id: true },
+    }),
+    db.refund.count({
+      where: {
+        order: { ticketType: { event: { organizerId } } },
+      },
+    }),
+  ]);
+
+  return {
+    totalEvents,
+    upcomingEvents,
+    eventsByStatus,
+    ticketsSold,
+    successfulPayments,
+    refundedPayments,
+    refundsCount,
+  };
+}
+
+/**
+ * Retrieves event metadata and verifies existence.
+ *
+ * @param {string} id Event UUID
+ * @param {import('@prisma/client').PrismaClient|import('@prisma/client').Prisma.TransactionClient} [db=prisma]
+ * @returns {Promise<object|null>}
+ */
+export async function findEventById(id, db = prisma) {
+  return db.event.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      title: true,
+      status: true,
+      startAt: true,
+      endAt: true,
+      organizerId: true,
+    },
+  });
+}
+
+/**
+ * Retrieves per-event sales figures, ticket tier breakdowns, and refund aggregates.
+ *
+ * @param {string} eventId Event UUID
+ * @param {object} [options]
+ * @param {string} [options.from] ISO datetime lower boundary
+ * @param {string} [options.to] ISO datetime upper boundary
+ * @param {import('@prisma/client').PrismaClient|import('@prisma/client').Prisma.TransactionClient} [db=prisma]
+ * @returns {Promise<object>}
+ */
+export async function getEventSalesSummary(eventId, { from, to } = {}, db = prisma) {
+  const paymentWhere = {
+    order: {
+      ticketType: {
+        eventId,
+      },
+    },
+  };
+
+  if (from || to) {
+    paymentWhere.paidAt = {};
+    if (from) paymentWhere.paidAt.gte = new Date(from);
+    if (to) paymentWhere.paidAt.lte = new Date(to);
+  }
+
+  const [
+    event,
+    successfulPayments,
+    refundedPayments,
+    refundsByStatus,
+    ticketTiers,
+  ] = await Promise.all([
+    findEventById(eventId, db),
+    db.payment.aggregate({
+      where: {
+        ...paymentWhere,
+        status: 'SUCCESS',
+      },
+      _sum: {
+        amount: true,
+        platformFee: true,
+        organizerAmount: true,
+      },
+      _count: { id: true },
+    }),
+    db.payment.aggregate({
+      where: {
+        ...paymentWhere,
+        status: 'REFUNDED',
+      },
+      _sum: {
+        amount: true,
+      },
+      _count: { id: true },
+    }),
+    db.refund.groupBy({
+      by: ['status'],
+      where: {
+        order: { ticketType: { eventId } },
+      },
+      _sum: { amount: true },
+      _count: { id: true },
+    }),
+    db.ticketType.findMany({
+      where: { eventId },
+      select: {
+        id: true,
+        name: true,
+        price: true,
+        quantity: true,
+        soldQuantity: true,
+      },
+      orderBy: { price: 'asc' },
+    }),
+  ]);
+
+  return {
+    event,
+    successfulPayments,
+    refundedPayments,
+    refundsByStatus,
+    ticketTiers,
+  };
+}
+
+/**
+ * Retrieves paginated attendee records with search and filtering for an event.
+ *
+ * @param {string} eventId Event UUID
+ * @param {object} [params]
+ * @param {string} [params.search] Search substring across ticket code or attendee name/username
+ * @param {string} [params.ticketTypeId] Filter by specific ticket tier UUID
+ * @param {string} [params.status] Filter by ticket status
+ * @param {boolean} [params.checkedIn] Filter by check-in completion
+ * @param {number} [params.skip=0] Offset index
+ * @param {number} [params.take=20] Limit count
+ * @param {import('@prisma/client').PrismaClient|import('@prisma/client').Prisma.TransactionClient} [db=prisma]
+ * @returns {Promise<{ tickets: Array<object>, total: number }>}
+ */
+export async function getEventAttendees(
+  eventId,
+  { search, ticketTypeId, status, checkedIn, skip = 0, take = 20 } = {},
+  db = prisma
+) {
+  const where = {
+    eventId,
+    ...(ticketTypeId ? { order: { ticketTypeId } } : {}),
+    ...(status ? { status } : {}),
+    ...(checkedIn !== undefined
+      ? checkedIn
+        ? { checkedInAt: { not: null } }
+        : { checkedInAt: null }
+      : {}),
+  };
+
+  if (search) {
+    where.OR = [
+      { ticketCode: { contains: search, mode: 'insensitive' } },
+      { order: { user: { name: { contains: search, mode: 'insensitive' } } } },
+      { order: { user: { username: { contains: search, mode: 'insensitive' } } } },
+    ];
+  }
+
+  const [tickets, total] = await Promise.all([
+    db.ticket.findMany({
+      where,
+      skip,
+      take,
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        ticketCode: true,
+        status: true,
+        checkedInAt: true,
+        createdAt: true,
+        order: {
+          select: {
+            id: true,
+            createdAt: true,
+            userId: true,
+            user: {
+              select: {
+                id: true,
+                name: true,
+                username: true,
+              },
+            },
+            ticketType: {
+              select: {
+                id: true,
+                name: true,
+                price: true,
+              },
+            },
+          },
+        },
+      },
+    }),
+    db.ticket.count({ where }),
+  ]);
+
+  const userIds = [...new Set(tickets.map((t) => t.order?.userId).filter(Boolean))];
+  const emailMap = new Map();
+
+  if (userIds.length > 0) {
+    const logs = await db.notificationLog.findMany({
+      where: { userId: { in: userIds } },
+      select: { userId: true, recipient: true },
+      orderBy: { createdAt: 'desc' },
+    });
+    for (const log of logs) {
+      if (!emailMap.has(log.userId) && log.recipient) {
+        emailMap.set(log.userId, log.recipient);
+      }
+    }
+  }
+
+  const enrichedTickets = tickets.map((t) => ({
+    ...t,
+    order: t.order
+      ? {
+          ...t.order,
+          user: t.order.user
+            ? {
+                ...t.order.user,
+                email: emailMap.get(t.order.user.id) || null,
+              }
+            : null,
+        }
+      : null,
+  }));
+
+  return { tickets: enrichedTickets, total };
+}
+
+/**
+ * Batched cursor-based query for streaming attendee export datasets with low memory footprint.
+ *
+ * @param {object} params
+ * @param {string} params.eventId Event UUID
+ * @param {string} [params.cursor] Starting record primary UUID cursor
+ * @param {number} [params.take=500] Batch window size
+ * @param {object} [params.filters] Search and status filters
+ * @param {import('@prisma/client').PrismaClient|import('@prisma/client').Prisma.TransactionClient} [db=prisma]
+ * @returns {Promise<{ items: Array<object>, nextCursor: string|null, hasMore: boolean }>}
+ */
+export async function streamEventAttendeesBatch(
+  { eventId, cursor, take = 500, filters = {} },
+  db = prisma
+) {
+  const where = {
+    eventId,
+    ...(filters.ticketTypeId ? { order: { ticketTypeId: filters.ticketTypeId } } : {}),
+    ...(filters.status ? { status: filters.status } : {}),
+    ...(filters.checkedIn !== undefined
+      ? filters.checkedIn
+        ? { checkedInAt: { not: null } }
+        : { checkedInAt: null }
+      : {}),
+  };
+
+  if (filters.search) {
+    where.OR = [
+      { ticketCode: { contains: filters.search, mode: 'insensitive' } },
+      { order: { user: { name: { contains: filters.search, mode: 'insensitive' } } } },
+      { order: { user: { username: { contains: filters.search, mode: 'insensitive' } } } },
+    ];
+  }
+
+  const queryArgs = {
+    where,
+    take: take + 1,
+    orderBy: { id: 'asc' },
+    select: {
+      id: true,
+      ticketCode: true,
+      status: true,
+      checkedInAt: true,
+      createdAt: true,
+      order: {
+        select: {
+          id: true,
+          createdAt: true,
+          userId: true,
+          user: {
+            select: {
+              id: true,
+              name: true,
+              username: true,
+            },
+          },
+          ticketType: {
+            select: {
+              id: true,
+              name: true,
+              price: true,
+            },
+          },
+        },
+      },
+    },
+  };
+
+  if (cursor) {
+    queryArgs.cursor = { id: cursor };
+    queryArgs.skip = 1;
+  }
+
+  const records = await db.ticket.findMany(queryArgs);
+  const hasMore = records.length > take;
+  const items = hasMore ? records.slice(0, take) : records;
+  const nextCursor = hasMore ? items[items.length - 1].id : null;
+
+  const userIds = [...new Set(items.map((t) => t.order?.userId).filter(Boolean))];
+  const emailMap = new Map();
+
+  if (userIds.length > 0) {
+    const logs = await db.notificationLog.findMany({
+      where: { userId: { in: userIds } },
+      select: { userId: true, recipient: true },
+      orderBy: { createdAt: 'desc' },
+    });
+    for (const log of logs) {
+      if (!emailMap.has(log.userId) && log.recipient) {
+        emailMap.set(log.userId, log.recipient);
+      }
+    }
+  }
+
+  const enrichedItems = items.map((t) => ({
+    ...t,
+    order: t.order
+      ? {
+          ...t.order,
+          user: t.order.user
+            ? {
+                ...t.order.user,
+                email: emailMap.get(t.order.user.id) || null,
+              }
+            : null,
+        }
+      : null,
+  }));
+
+  return { items: enrichedItems, nextCursor, hasMore };
+}
+
+/**
+ * Aggregates analytical metrics including daily sales buckets, check-in percentages, and sell-through.
+ *
+ * @param {string} eventId Event UUID
+ * @param {object} [options]
+ * @param {string} [options.from] ISO datetime lower boundary
+ * @param {string} [options.to] ISO datetime upper boundary
+ * @param {import('@prisma/client').PrismaClient|import('@prisma/client').Prisma.TransactionClient} [db=prisma]
+ * @returns {Promise<object>}
+ */
+export async function getEventAnalyticsData(eventId, { from, to } = {}, db = prisma) {
+  const [
+    event,
+    totalTickets,
+    validTickets,
+    checkedInTickets,
+    cancelledTickets,
+    capacityAggregate,
+    ordersCountByStatus,
+  ] = await Promise.all([
+    findEventById(eventId, db),
+    db.ticket.count({ where: { eventId } }),
+    db.ticket.count({ where: { eventId, status: { in: ['VALID', 'USED'] } } }),
+    db.ticket.count({
+      where: {
+        eventId,
+        status: { in: ['VALID', 'USED'] },
+        checkedInAt: { not: null },
+      },
+    }),
+    db.ticket.count({ where: { eventId, status: 'CANCELLED' } }),
+    db.ticketType.aggregate({
+      where: { eventId },
+      _sum: {
+        quantity: true,
+        soldQuantity: true,
+      },
+    }),
+    db.order.groupBy({
+      by: ['status'],
+      where: { ticketType: { eventId } },
+      _count: { id: true },
+    }),
+  ]);
+
+  const conditions = [
+    Prisma.sql`tt.event_id = ${eventId}::uuid`,
+    Prisma.sql`p.status = 'SUCCESS'`,
+    Prisma.sql`p.paid_at IS NOT NULL`,
+  ];
+
+  if (from) {
+    conditions.push(Prisma.sql`p.paid_at >= ${new Date(from)}`);
+  }
+  if (to) {
+    conditions.push(Prisma.sql`p.paid_at <= ${new Date(to)}`);
+  }
+
+  const whereClause = Prisma.sql`WHERE ${Prisma.join(conditions, ' AND ')}`;
+
+  const salesTrend = await db.$queryRaw`
+    SELECT
+      date_trunc('day', p.paid_at) AS "date",
+      COALESCE(SUM(o.quantity), 0)::int AS "ticketsSold",
+      COALESCE(SUM(p.amount), 0)::text AS "grossRevenue",
+      COALESCE(SUM(p.platform_fee), 0)::text AS "platformFee",
+      COALESCE(SUM(p.organizer_amount), 0)::text AS "netRevenue"
+    FROM payments p
+    JOIN orders o ON o.id = p.order_id
+    JOIN ticket_types tt ON tt.id = o.ticket_type_id
+    ${whereClause}
+    GROUP BY date_trunc('day', p.paid_at)
+    ORDER BY "date" ASC
+  `;
+
+  return {
+    event,
+    checkInStats: {
+      totalTickets,
+      validTickets,
+      checkedInTickets,
+      cancelledTickets,
+    },
+    capacityStats: {
+      totalCapacity: capacityAggregate._sum.quantity || 0,
+      totalSoldQuantity: capacityAggregate._sum.soldQuantity || 0,
+    },
+    ordersCountByStatus,
+    salesTrend,
+  };
+}
+
 export default {
   findByUserId,
   findById,
@@ -170,4 +669,10 @@ export default {
   updateByUserId,
   list,
   atomicUpdateStatus,
+  getOrganizerOverview,
+  findEventById,
+  getEventSalesSummary,
+  getEventAttendees,
+  streamEventAttendeesBatch,
+  getEventAnalyticsData,
 };

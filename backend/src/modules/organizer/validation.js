@@ -46,9 +46,76 @@ export const rejectSchema = z.object({
     .max(1000, 'Rejection reason must not exceed 1000 characters'),
 });
 
+export const eventIdParamSchema = z.object({
+  id: z.string().uuid('Invalid event ID format. Must be a valid UUID'),
+});
+
+export const eventSalesQuerySchema = z
+  .object({
+    from: z.string().datetime({ message: 'From date must be a valid ISO 8601 datetime' }).optional(),
+    to: z.string().datetime({ message: 'To date must be a valid ISO 8601 datetime' }).optional(),
+  })
+  .refine(
+    (data) => {
+      if (data.from && data.to) {
+        return new Date(data.to) >= new Date(data.from);
+      }
+      return true;
+    },
+    {
+      message: 'To date must be on or after from date',
+      path: ['to'],
+    }
+  );
+
+export const eventAttendeesQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  search: z.string().trim().max(100).optional(),
+  ticketTypeId: z.string().uuid('Invalid ticket tier ID format').optional(),
+  status: z.enum(['VALID', 'USED', 'CANCELLED']).optional(),
+  checkedIn: z
+    .union([z.boolean(), z.enum(['true', 'false'])])
+    .transform((val) => val === true || val === 'true')
+    .optional(),
+});
+
+export const eventAttendeesExportQuerySchema = z.object({
+  search: z.string().trim().max(100).optional(),
+  ticketTypeId: z.string().uuid('Invalid ticket tier ID format').optional(),
+  status: z.enum(['VALID', 'USED', 'CANCELLED']).optional(),
+  checkedIn: z
+    .union([z.boolean(), z.enum(['true', 'false'])])
+    .transform((val) => val === true || val === 'true')
+    .optional(),
+});
+
+export const eventAnalyticsQuerySchema = z
+  .object({
+    from: z.string().datetime({ message: 'From date must be a valid ISO 8601 datetime' }).optional(),
+    to: z.string().datetime({ message: 'To date must be a valid ISO 8601 datetime' }).optional(),
+  })
+  .refine(
+    (data) => {
+      if (data.from && data.to) {
+        return new Date(data.to) >= new Date(data.from);
+      }
+      return true;
+    },
+    {
+      message: 'To date must be on or after from date',
+      path: ['to'],
+    }
+  );
+
 export default {
   applySchema,
   listApplicationsQuerySchema,
   applicationIdParamSchema,
   rejectSchema,
+  eventIdParamSchema,
+  eventSalesQuerySchema,
+  eventAttendeesQuerySchema,
+  eventAttendeesExportQuerySchema,
+  eventAnalyticsQuerySchema,
 };
