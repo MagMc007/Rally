@@ -938,6 +938,41 @@ export const swaggerSpec = {
         },
       },
     },
+    '/api/organizers/dashboard': {
+      get: {
+        tags: ['Organizers'],
+        summary: 'Organizer dashboard summary and totals across all events',
+        description:
+          'Retrieves cross-event sales metrics, ticket sales volume, upcoming published events count, and financial totals for an organizer.',
+        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+        responses: {
+          200: {
+            description: 'Dashboard metrics retrieved successfully',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/OrganizerDashboardResponse' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Insufficient permissions (requires ORGANIZER or ADMIN role)',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
     '/api/organizers/applications': {
       get: {
         tags: ['Admin'],
@@ -1823,6 +1858,344 @@ export const swaggerSpec = {
           },
           403: {
             description: 'Forbidden - requires ADMIN role',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          404: {
+            description: 'Event not found',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/events/{id}/sales': {
+      get: {
+        tags: ['Organizers', 'Events'],
+        summary: 'Retrieve per-event sales breakdown and revenue aggregates',
+        description:
+          'Retrieves event-scoped financial analytics including gross revenue, platform commission, net revenue, ticket tier capacities and sales, and refund summaries with optional date range boundaries. Accessible by the owning organizer or platform administrators.',
+        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            description: 'Event UUID',
+            schema: { type: 'string', format: 'uuid' },
+          },
+          {
+            name: 'from',
+            in: 'query',
+            required: false,
+            description: 'Lower boundary ISO 8601 datetime',
+            schema: { type: 'string', format: 'date-time' },
+          },
+          {
+            name: 'to',
+            in: 'query',
+            required: false,
+            description: 'Upper boundary ISO 8601 datetime',
+            schema: { type: 'string', format: 'date-time' },
+          },
+        ],
+        responses: {
+          200: {
+            description: 'Event sales figures retrieved successfully',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/EventSalesResponse' },
+              },
+            },
+          },
+          400: {
+            description: 'Validation error (e.g. invalid UUID format or from > to)',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Forbidden (caller does not own this event and is not an administrator)',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          404: {
+            description: 'Event not found',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/events/{id}/attendees': {
+      get: {
+        tags: ['Organizers', 'Events'],
+        summary: 'List event attendees with search and filtering',
+        description:
+          'Retrieves a paginated list of attendees and issued tickets for an event. Supports filtering by ticket tier, status, check-in completion, and text search across attendee name, username, or ticket code. Accessible by the owning organizer or platform administrators.',
+        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            description: 'Event UUID',
+            schema: { type: 'string', format: 'uuid' },
+          },
+          {
+            name: 'page',
+            in: 'query',
+            required: false,
+            description: 'Page index (1-based, default 1)',
+            schema: { type: 'integer', default: 1, minimum: 1 },
+          },
+          {
+            name: 'limit',
+            in: 'query',
+            required: false,
+            description: 'Items per page (default 20, max 100)',
+            schema: { type: 'integer', default: 20, minimum: 1, maximum: 100 },
+          },
+          {
+            name: 'search',
+            in: 'query',
+            required: false,
+            description: 'Search string across attendee name, username, or ticket code',
+            schema: { type: 'string' },
+          },
+          {
+            name: 'ticketTypeId',
+            in: 'query',
+            required: false,
+            description: 'Filter by ticket tier UUID',
+            schema: { type: 'string', format: 'uuid' },
+          },
+          {
+            name: 'status',
+            in: 'query',
+            required: false,
+            description: 'Filter by ticket status',
+            schema: { type: 'string', enum: ['VALID', 'USED', 'CANCELLED'] },
+          },
+          {
+            name: 'checkedIn',
+            in: 'query',
+            required: false,
+            description: 'Filter by check-in completion status',
+            schema: { type: 'boolean' },
+          },
+        ],
+        responses: {
+          200: {
+            description: 'Attendee roster retrieved successfully',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/EventAttendeesResponse' },
+              },
+            },
+          },
+          400: {
+            description: 'Validation error (e.g. invalid UUID format or invalid query parameter)',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Forbidden (caller does not own this event and is not an administrator)',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          404: {
+            description: 'Event not found',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/events/{id}/attendees/export': {
+      get: {
+        tags: ['Organizers', 'Events'],
+        summary: 'Export event attendee list as CSV',
+        description:
+          'Streams a spreadsheet-ready RFC 4180 CSV export of event attendees using memory-bounded cursor chunking. Features formula injection protection and a UTF-8 BOM for Microsoft Excel compatibility. Accessible by the owning organizer or platform administrators.',
+        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            description: 'Event UUID',
+            schema: { type: 'string', format: 'uuid' },
+          },
+          {
+            name: 'search',
+            in: 'query',
+            required: false,
+            description: 'Search string across attendee name, username, or ticket code',
+            schema: { type: 'string' },
+          },
+          {
+            name: 'ticketTypeId',
+            in: 'query',
+            required: false,
+            description: 'Filter by ticket tier UUID',
+            schema: { type: 'string', format: 'uuid' },
+          },
+          {
+            name: 'status',
+            in: 'query',
+            required: false,
+            description: 'Filter by ticket status',
+            schema: { type: 'string', enum: ['VALID', 'USED', 'CANCELLED'] },
+          },
+          {
+            name: 'checkedIn',
+            in: 'query',
+            required: false,
+            description: 'Filter by check-in completion status',
+            schema: { type: 'boolean' },
+          },
+        ],
+        responses: {
+          200: {
+            description: 'CSV document attachment stream with UTF-8 BOM',
+            content: {
+              'text/csv': {
+                schema: { type: 'string', format: 'binary' },
+              },
+            },
+          },
+          400: {
+            description: 'Validation error (e.g. invalid UUID format)',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Forbidden (caller does not own this event and is not an administrator)',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          404: {
+            description: 'Event not found',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/events/{id}/analytics': {
+      get: {
+        tags: ['Organizers', 'Events'],
+        summary: 'Retrieve event analytics, check-in rates, and daily sales trends',
+        description:
+          'Provides key event performance indicators including check-in percentage, ticket sell-through rate, order conversion proxies, and daily sales aggregation buckets over time. Accessible by the owning organizer or platform administrators.',
+        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            description: 'Event UUID',
+            schema: { type: 'string', format: 'uuid' },
+          },
+          {
+            name: 'from',
+            in: 'query',
+            required: false,
+            description: 'Lower boundary ISO 8601 datetime',
+            schema: { type: 'string', format: 'date-time' },
+          },
+          {
+            name: 'to',
+            in: 'query',
+            required: false,
+            description: 'Upper boundary ISO 8601 datetime',
+            schema: { type: 'string', format: 'date-time' },
+          },
+        ],
+        responses: {
+          200: {
+            description: 'Event analytics metrics retrieved successfully',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/EventAnalyticsResponse' },
+              },
+            },
+          },
+          400: {
+            description: 'Validation error (e.g. invalid UUID format or from > to)',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Forbidden (caller does not own this event and is not an administrator)',
             content: {
               'application/json': {
                 schema: { $ref: '#/components/schemas/ErrorEnvelope' },
@@ -4514,6 +4887,204 @@ export const swaggerSpec = {
             items: { $ref: '#/components/schemas/RefundDetails' },
           },
           meta: { $ref: '#/components/schemas/PaginationMeta' },
+        },
+      },
+      OrganizerDashboardResponse: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: true },
+          data: {
+            type: 'object',
+            properties: {
+              totalEvents: { type: 'integer', example: 5 },
+              upcomingEventsCount: { type: 'integer', example: 2 },
+              eventsByStatus: {
+                type: 'object',
+                additionalProperties: { type: 'integer' },
+                example: { PUBLISHED: 3, DRAFT: 2 },
+              },
+              totalTicketsSold: { type: 'integer', example: 120 },
+              financials: {
+                type: 'object',
+                properties: {
+                  grossRevenue: { type: 'string', example: '12000.00' },
+                  platformFees: { type: 'string', example: '600.00' },
+                  netRevenue: { type: 'string', example: '11400.00' },
+                  refundedAmount: { type: 'string', example: '500.00' },
+                  successfulPaymentsCount: { type: 'integer', example: 60 },
+                  refundedPaymentsCount: { type: 'integer', example: 2 },
+                  totalRefundsCount: { type: 'integer', example: 2 },
+                },
+              },
+            },
+          },
+        },
+      },
+      EventSalesResponse: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: true },
+          data: {
+            type: 'object',
+            properties: {
+              event: {
+                type: 'object',
+                properties: {
+                  id: { type: 'string', format: 'uuid' },
+                  title: { type: 'string', example: 'Tech Conference 2026' },
+                  status: { type: 'string', example: 'PUBLISHED' },
+                  startAt: { type: 'string', format: 'date-time' },
+                  endAt: { type: 'string', format: 'date-time' },
+                },
+              },
+              revenue: {
+                type: 'object',
+                properties: {
+                  grossRevenue: { type: 'string', example: '25000.00' },
+                  platformFees: { type: 'string', example: '1250.00' },
+                  netRevenue: { type: 'string', example: '23750.00' },
+                  refundedAmount: { type: 'string', example: '500.00' },
+                  successfulPaymentsCount: { type: 'integer', example: 100 },
+                  refundedPaymentsCount: { type: 'integer', example: 2 },
+                },
+              },
+              ticketTiers: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    id: { type: 'string', format: 'uuid' },
+                    name: { type: 'string', example: 'VIP Pass' },
+                    price: { type: 'string', example: '250.00' },
+                    capacity: { type: 'integer', example: 200 },
+                    soldQuantity: { type: 'integer', example: 100 },
+                    remainingQuantity: { type: 'integer', example: 100 },
+                  },
+                },
+              },
+              refunds: {
+                type: 'object',
+                properties: {
+                  totalCount: { type: 'integer', example: 2 },
+                  totalAmount: { type: 'string', example: '500.00' },
+                  breakdown: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        status: { type: 'string', example: 'PROCESSED' },
+                        count: { type: 'integer', example: 2 },
+                        amount: { type: 'string', example: '500.00' },
+                      },
+                    },
+                  },
+                },
+              },
+              timeFilter: {
+                type: 'object',
+                properties: {
+                  from: { type: 'string', format: 'date-time', nullable: true },
+                  to: { type: 'string', format: 'date-time', nullable: true },
+                },
+              },
+            },
+          },
+        },
+      },
+      EventAttendeesResponse: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: true },
+          data: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                ticketId: { type: 'string', format: 'uuid' },
+                ticketCode: { type: 'string', example: 'RLY-ABCD1234' },
+                status: { type: 'string', example: 'VALID' },
+                checkedIn: { type: 'boolean', example: false },
+                checkedInAt: { type: 'string', format: 'date-time', nullable: true },
+                purchasedAt: { type: 'string', format: 'date-time' },
+                attendee: {
+                  type: 'object',
+                  nullable: true,
+                  properties: {
+                    id: { type: 'string', format: 'uuid' },
+                    name: { type: 'string', example: 'Jane Doe' },
+                    username: { type: 'string', example: 'janedoe' },
+                    email: { type: 'string', format: 'email', example: 'jane@example.com' },
+                  },
+                },
+                ticketTier: {
+                  type: 'object',
+                  nullable: true,
+                  properties: {
+                    id: { type: 'string', format: 'uuid' },
+                    name: { type: 'string', example: 'General Admission' },
+                    price: { type: 'string', example: '100.00' },
+                  },
+                },
+                orderId: { type: 'string', format: 'uuid', nullable: true },
+              },
+            },
+          },
+          meta: { $ref: '#/components/schemas/PaginationMeta' },
+        },
+      },
+      EventAnalyticsResponse: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: true },
+          data: {
+            type: 'object',
+            properties: {
+              event: {
+                type: 'object',
+                properties: {
+                  id: { type: 'string', format: 'uuid' },
+                  title: { type: 'string', example: 'Festival 2026' },
+                  status: { type: 'string', example: 'PUBLISHED' },
+                },
+              },
+              checkInStats: {
+                type: 'object',
+                properties: {
+                  totalTickets: { type: 'integer', example: 200 },
+                  validTickets: { type: 'integer', example: 180 },
+                  checkedInTickets: { type: 'integer', example: 90 },
+                  cancelledTickets: { type: 'integer', example: 20 },
+                  checkInRatePercentage: { type: 'number', example: 50 },
+                },
+              },
+              capacityStats: {
+                type: 'object',
+                properties: {
+                  totalCapacity: { type: 'integer', example: 300 },
+                  totalSoldQuantity: { type: 'integer', example: 180 },
+                  sellThroughRatePercentage: { type: 'number', example: 60 },
+                },
+              },
+              ordersSummary: {
+                type: 'object',
+                additionalProperties: { type: 'integer' },
+                example: { PAID: 90, CANCELLED: 10 },
+              },
+              dailySales: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    date: { type: 'string', example: '2026-07-01' },
+                    ticketsSold: { type: 'integer', example: 45 },
+                    grossRevenue: { type: 'string', example: '4500.00' },
+                    platformFees: { type: 'string', example: '225.00' },
+                    netRevenue: { type: 'string', example: '4275.00' },
+                  },
+                },
+              },
+            },
+          },
         },
       },
     },

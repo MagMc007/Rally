@@ -63,4 +63,12 @@ organizerRouter.patch(
   organizerController.rejectApplication
 );
 
+// 7. Retrieve organizer dashboard metrics and totals across all events (Organizer or Admin)
+organizerRouter.get(
+  '/dashboard',
+  requireAuth,
+  requireRole('ORGANIZER'),
+  organizerController.getDashboard
+);
+
 export default organizerRouter;

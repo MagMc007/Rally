@@ -113,6 +113,100 @@ export async function rejectApplication(req, res, next) {
   }
 }
 
+/**
+ * Handles GET /api/organizers/dashboard
+ * Retrieves cross-event sales, ticket quantities, and financials for an organizer.
+ */
+export async function getDashboard(req, res, next) {
+  try {
+    const dashboard = await organizerService.getOrganizerDashboard(req.user);
+    res.status(200).json({
+      success: true,
+      data: dashboard,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * Handles GET /api/events/:id/sales
+ * Retrieves per-event sales figures, ticket tier breakdowns, and refund aggregates.
+ */
+export async function getEventSales(req, res, next) {
+  try {
+    const sales = await organizerService.getEventSales(
+      req.params.id,
+      req.user,
+      req.query
+    );
+    res.status(200).json({
+      success: true,
+      data: sales,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * Handles GET /api/events/:id/attendees
+ * Retrieves paginated attendee records with search and ticket status filtering.
+ */
+export async function getEventAttendees(req, res, next) {
+  try {
+    const { attendees, meta } = await organizerService.getEventAttendees(
+      req.params.id,
+      req.user,
+      req.query
+    );
+    res.status(200).json({
+      success: true,
+      data: attendees,
+      meta,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * Handles GET /api/events/:id/attendees/export
+ * Streams attendee data as a CSV download with UTF-8 BOM and formula injection protection.
+ */
+export async function exportEventAttendeesCsv(req, res, next) {
+  try {
+    await organizerService.streamAttendeesCsv(
+      res,
+      req.params.id,
+      req.user,
+      req.query
+    );
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * Handles GET /api/events/:id/analytics
+ * Retrieves event analytical metrics including check-in rates, capacity utilization, and daily sales.
+ */
+export async function getEventAnalytics(req, res, next) {
+  try {
+    const analytics = await organizerService.getEventAnalytics(
+      req.params.id,
+      req.user,
+      req.query
+    );
+    res.status(200).json({
+      success: true,
+      data: analytics,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
 export default {
   apply,
   getOwnApplication,
@@ -120,4 +214,9 @@ export default {
   getApplicationById,
   approveApplication,
   rejectApplication,
+  getDashboard,
+  getEventSales,
+  getEventAttendees,
+  exportEventAttendeesCsv,
+  getEventAnalytics,
 };

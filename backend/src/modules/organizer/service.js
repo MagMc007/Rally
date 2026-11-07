@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { env } from '../../config/env.js';
 import { withTransaction } from '../../database/client.js';
 import { NotFoundError, ConflictError, ForbiddenError } from '../../utils/errors.js';
@@ -345,6 +346,397 @@ export async function rejectApplication(id, adminId, rejectionReason, auditConte
   return formatVerificationResponse(updatedApplication);
 }
 
+/**
+ * Normalizes decimal and numeric values to a uniform 2-decimal string.
+ *
+ * @param {import('@prisma/client').Prisma.Decimal|string|number|null|undefined} val
+ * @returns {string} Formatted decimal string
+ */
+export function formatDecimal(val) {
+  if (val === null || val === undefined) return '0.00';
+  if (val instanceof Prisma.Decimal) return val.toFixed(2);
+  try {
+    return new Prisma.Decimal(val).toFixed(2);
+  } catch {
+    return '0.00';
+  }
+}
+
+/**
+ * Sanitizes CSV cell content to protect against formula injection and invalid quoting.
+ *
+ * @param {any} val Raw cell value
+ * @returns {string} Quoted, escaped, and injection-neutralized CSV cell
+ */
+export function sanitizeCsvCell(val) {
+  if (val === null || val === undefined) return '""';
+  let str = String(val);
+
+  // Neutralize CSV formula execution characters (=, +, -, @, tabs, carriage returns)
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
+
+  // Escape inner double quotes by doubling them according to RFC 4180
+  const escaped = str.replace(/"/g, '""');
+  return `"${escaped}"`;
+}
+
+/**
+ * Retrieves aggregate business metrics across all events owned by an organizer.
+ *
+ * @param {object} callerUser Authenticated user payload
+ * @returns {Promise<object>} Dashboard metrics
+ */
+export async function getOrganizerDashboard(callerUser) {
+  if (callerUser.role !== 'ORGANIZER' && callerUser.role !== 'ADMIN') {
+    throw new ForbiddenError('Only organizers and administrators can view organizer dashboards');
+  }
+
+  const overview = await organizerRepository.getOrganizerOverview(callerUser.id);
+
+  const grossRevenue = formatDecimal(overview.successfulPayments._sum.amount);
+  const platformFees = formatDecimal(overview.successfulPayments._sum.platformFee);
+  const netRevenue = formatDecimal(overview.successfulPayments._sum.organizerAmount);
+  const refundedAmount = formatDecimal(overview.refundedPayments._sum.amount);
+
+  const eventsByStatus = (overview.eventsByStatus || []).reduce((acc, curr) => {
+    acc[curr.status] = curr._count.id;
+    return acc;
+  }, {});
+
+  return {
+    totalEvents: overview.totalEvents,
+    upcomingEventsCount: overview.upcomingEvents,
+    eventsByStatus,
+    totalTicketsSold: overview.ticketsSold,
+    financials: {
+      grossRevenue,
+      platformFees,
+      netRevenue,
+      refundedAmount,
+      successfulPaymentsCount: overview.successfulPayments._count.id,
+      refundedPaymentsCount: overview.refundedPayments._count.id,
+      totalRefundsCount: overview.refundsCount,
+    },
+  };
+}
+
+/**
+ * Retrieves sales performance, financial aggregates, and ticket tier breakdowns for a specific event.
+ *
+ * @param {string} eventId Event UUID
+ * @param {object} callerUser Authenticated user payload
+ * @param {object} [queryParams={}] Query boundaries (from, to)
+ * @returns {Promise<object>} Sales breakdown
+ */
+export async function getEventSales(eventId, callerUser, queryParams = {}) {
+  const event = await organizerRepository.findEventById(eventId);
+  if (!event) {
+    throw new NotFoundError('Event not found');
+  }
+
+  const isOwnerOrAdmin = callerUser.id === event.organizerId || callerUser.role === 'ADMIN';
+  if (!isOwnerOrAdmin) {
+    throw new ForbiddenError('You do not have permission to view sales reports for this event');
+  }
+
+  const summary = await organizerRepository.getEventSalesSummary(eventId, {
+    from: queryParams.from,
+    to: queryParams.to,
+  });
+
+  const grossRevenue = formatDecimal(summary.successfulPayments._sum.amount);
+  const platformFees = formatDecimal(summary.successfulPayments._sum.platformFee);
+  const netRevenue = formatDecimal(summary.successfulPayments._sum.organizerAmount);
+  const refundedAmount = formatDecimal(summary.refundedPayments._sum.amount);
+
+  const ticketTiers = (summary.ticketTiers || []).map((tier) => {
+    const priceStr = formatDecimal(tier.price);
+    const capacity = tier.quantity;
+    const sold = tier.soldQuantity;
+    const remaining = Math.max(0, capacity - sold);
+
+    return {
+      id: tier.id,
+      name: tier.name,
+      price: priceStr,
+      capacity,
+      soldQuantity: sold,
+      remainingQuantity: remaining,
+    };
+  });
+
+  let totalRefundsCount = 0;
+  let totalRefundsSum = new Prisma.Decimal(0);
+
+  const refundsBreakdown = (summary.refundsByStatus || []).map((r) => {
+    totalRefundsCount += r._count.id;
+    if (r._sum.amount) {
+      totalRefundsSum = totalRefundsSum.add(new Prisma.Decimal(r._sum.amount));
+    }
+    return {
+      status: r.status,
+      count: r._count.id,
+      amount: formatDecimal(r._sum.amount),
+    };
+  });
+
+  return {
+    event: {
+      id: event.id,
+      title: event.title,
+      status: event.status,
+      startAt: event.startAt,
+      endAt: event.endAt,
+    },
+    revenue: {
+      grossRevenue,
+      platformFees,
+      netRevenue,
+      refundedAmount,
+      successfulPaymentsCount: summary.successfulPayments._count.id,
+      refundedPaymentsCount: summary.refundedPayments._count.id,
+    },
+    ticketTiers,
+    refunds: {
+      totalCount: totalRefundsCount,
+      totalAmount: totalRefundsSum.toFixed(2),
+      breakdown: refundsBreakdown,
+    },
+    timeFilter: {
+      from: queryParams.from || null,
+      to: queryParams.to || null,
+    },
+  };
+}
+
+/**
+ * Retrieves paginated attendee records with status and ticket details for an event.
+ *
+ * @param {string} eventId Event UUID
+ * @param {object} callerUser Authenticated user payload
+ * @param {object} [queryParams={}] Filters and pagination options
+ * @returns {Promise<{ attendees: Array<object>, meta: object }>}
+ */
+export async function getEventAttendees(eventId, callerUser, queryParams = {}) {
+  const event = await organizerRepository.findEventById(eventId);
+  if (!event) {
+    throw new NotFoundError('Event not found');
+  }
+
+  const isOwnerOrAdmin = callerUser.id === event.organizerId || callerUser.role === 'ADMIN';
+  if (!isOwnerOrAdmin) {
+    throw new ForbiddenError('You do not have permission to view attendee lists for this event');
+  }
+
+  const { page, limit, offset, take } = getPagination(queryParams, {
+    defaultLimit: 20,
+    maxLimit: 100,
+  });
+
+  const result = await organizerRepository.getEventAttendees(eventId, {
+    search: queryParams.search,
+    ticketTypeId: queryParams.ticketTypeId,
+    status: queryParams.status,
+    checkedIn: queryParams.checkedIn,
+    skip: offset,
+    take,
+  });
+
+  const attendees = result.tickets.map((ticket) => ({
+    ticketId: ticket.id,
+    ticketCode: ticket.ticketCode,
+    status: ticket.status,
+    checkedIn: Boolean(ticket.checkedInAt),
+    checkedInAt: ticket.checkedInAt,
+    purchasedAt: ticket.createdAt,
+    attendee: ticket.order?.user
+      ? {
+          id: ticket.order.user.id,
+          name: ticket.order.user.name,
+          username: ticket.order.user.username,
+          email: ticket.order.user.email || null,
+        }
+      : null,
+    ticketTier: ticket.order?.ticketType
+      ? {
+          id: ticket.order.ticketType.id,
+          name: ticket.order.ticketType.name,
+          price: formatDecimal(ticket.order.ticketType.price),
+        }
+      : null,
+    orderId: ticket.order?.id || null,
+  }));
+
+  return {
+    attendees,
+    meta: buildPaginationMeta(result.total, page, limit),
+  };
+}
+
+/**
+ * Streams attendee records as an RFC 4180 compliant CSV document with memory-bounded chunking.
+ *
+ * @param {import('express').Response} res Express response object
+ * @param {string} eventId Event UUID
+ * @param {object} callerUser Authenticated user payload
+ * @param {object} [queryParams={}] Search and status filters
+ * @returns {Promise<void>}
+ */
+export async function streamAttendeesCsv(res, eventId, callerUser, queryParams = {}) {
+  const event = await organizerRepository.findEventById(eventId);
+  if (!event) {
+    throw new NotFoundError('Event not found');
+  }
+
+  const isOwnerOrAdmin = callerUser.id === event.organizerId || callerUser.role === 'ADMIN';
+  if (!isOwnerOrAdmin) {
+    throw new ForbiddenError('You do not have permission to export attendee data for this event');
+  }
+
+  const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const filename = `attendees-${eventId}-${timestamp}.csv`;
+
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  res.setHeader('Transfer-Encoding', 'chunked');
+
+  // Prefix UTF-8 Byte Order Mark for compatibility with spreadsheet software
+  res.write('\uFEFF');
+
+  const headers = [
+    'Ticket ID',
+    'Ticket Code',
+    'Status',
+    'Checked In',
+    'Checked In At',
+    'Attendee Name',
+    'Attendee Email',
+    'Ticket Tier',
+    'Price',
+    'Order ID',
+    'Purchased At',
+  ];
+  res.write(headers.map(sanitizeCsvCell).join(',') + '\r\n');
+
+  let cursor = null;
+  let hasMore = true;
+  const batchSize = 500;
+
+  while (hasMore) {
+    const { items, nextCursor, hasMore: more } =
+      await organizerRepository.streamEventAttendeesBatch({
+        eventId,
+        cursor,
+        take: batchSize,
+        filters: queryParams,
+      });
+
+    for (const ticket of items) {
+      const isCheckedIn = ticket.checkedInAt ? 'YES' : 'NO';
+      const checkedInAt = ticket.checkedInAt ? new Date(ticket.checkedInAt).toISOString() : '';
+      const purchasedAt = ticket.createdAt ? new Date(ticket.createdAt).toISOString() : '';
+      const attendeeName = ticket.order?.user?.name || '';
+      const attendeeEmail = ticket.order?.user?.email || '';
+      const ticketTierName = ticket.order?.ticketType?.name || '';
+      const ticketPrice = formatDecimal(ticket.order?.ticketType?.price);
+      const orderId = ticket.order?.id || '';
+
+      const row = [
+        sanitizeCsvCell(ticket.id),
+        sanitizeCsvCell(ticket.ticketCode),
+        sanitizeCsvCell(ticket.status),
+        sanitizeCsvCell(isCheckedIn),
+        sanitizeCsvCell(checkedInAt),
+        sanitizeCsvCell(attendeeName),
+        sanitizeCsvCell(attendeeEmail),
+        sanitizeCsvCell(ticketTierName),
+        sanitizeCsvCell(ticketPrice),
+        sanitizeCsvCell(orderId),
+        sanitizeCsvCell(purchasedAt),
+      ].join(',');
+
+      res.write(row + '\r\n');
+    }
+
+    cursor = nextCursor;
+    hasMore = more && Boolean(cursor);
+  }
+
+  res.end();
+}
+
+/**
+ * Retrieves analytics metrics including check-in rates, capacity utilization, and daily sales trends.
+ *
+ * @param {string} eventId Event UUID
+ * @param {object} callerUser Authenticated user payload
+ * @param {object} [queryParams={}] Time boundaries
+ * @returns {Promise<object>} Event analytics
+ */
+export async function getEventAnalytics(eventId, callerUser, queryParams = {}) {
+  const event = await organizerRepository.findEventById(eventId);
+  if (!event) {
+    throw new NotFoundError('Event not found');
+  }
+
+  const isOwnerOrAdmin = callerUser.id === event.organizerId || callerUser.role === 'ADMIN';
+  if (!isOwnerOrAdmin) {
+    throw new ForbiddenError('You do not have permission to view analytics for this event');
+  }
+
+  const data = await organizerRepository.getEventAnalyticsData(eventId, {
+    from: queryParams.from,
+    to: queryParams.to,
+  });
+
+  const validTickets = data.checkInStats.validTickets || 0;
+  const checkedInTickets = data.checkInStats.checkedInTickets || 0;
+  const checkInRate =
+    validTickets > 0 ? Number(((checkedInTickets / validTickets) * 100).toFixed(2)) : 0;
+
+  const totalCapacity = data.capacityStats.totalCapacity || 0;
+  const totalSold = data.capacityStats.totalSoldQuantity || 0;
+  const sellThroughRate =
+    totalCapacity > 0 ? Number(((totalSold / totalCapacity) * 100).toFixed(2)) : 0;
+
+  const ordersSummary = (data.ordersCountByStatus || []).reduce((acc, curr) => {
+    acc[curr.status] = curr._count.id;
+    return acc;
+  }, {});
+
+  const dailySales = (data.salesTrend || []).map((bucket) => ({
+    date: bucket.date ? new Date(bucket.date).toISOString().split('T')[0] : null,
+    ticketsSold: Number(bucket.ticketsSold || 0),
+    grossRevenue: formatDecimal(bucket.grossRevenue),
+    platformFees: formatDecimal(bucket.platformFee),
+    netRevenue: formatDecimal(bucket.netRevenue),
+  }));
+
+  return {
+    event: {
+      id: event.id,
+      title: event.title,
+      status: event.status,
+    },
+    checkInStats: {
+      totalTickets: data.checkInStats.totalTickets,
+      validTickets,
+      checkedInTickets,
+      cancelledTickets: data.checkInStats.cancelledTickets,
+      checkInRatePercentage: checkInRate,
+    },
+    capacityStats: {
+      totalCapacity,
+      totalSoldQuantity: totalSold,
+      sellThroughRatePercentage: sellThroughRate,
+    },
+    ordersSummary,
+    dailySales,
+  };
+}
+
 export default {
   apply,
   getOwnApplication,
@@ -352,4 +744,11 @@ export default {
   getApplicationById,
   approveApplication,
   rejectApplication,
+  formatDecimal,
+  sanitizeCsvCell,
+  getOrganizerDashboard,
+  getEventSales,
+  getEventAttendees,
+  streamAttendeesCsv,
+  getEventAnalytics,
 };

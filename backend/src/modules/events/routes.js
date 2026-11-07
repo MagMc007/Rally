@@ -13,6 +13,13 @@ import {
   eventIdParamSchema,
 } from './validation.js';
 import { eventTicketTypesRouter } from '../tickets/routes.js';
+import * as organizerController from '../organizer/controller.js';
+import {
+  eventSalesQuerySchema,
+  eventAttendeesQuerySchema,
+  eventAttendeesExportQuerySchema,
+  eventAnalyticsQuerySchema,
+} from '../organizer/validation.js';
 
 export const eventsRouter = Router();
 
@@ -97,6 +104,42 @@ eventsRouter.post(
   requireRole('ADMIN'),
   validate({ params: eventIdParamSchema, body: moderateEventSchema }),
   eventController.moderateEvent
+);
+
+// 10. Per-event sales breakdown, tier metrics, and refunds (Organizer owner or Admin)
+eventsRouter.get(
+  '/:id/sales',
+  requireAuth,
+  requireRole('ORGANIZER'),
+  validate({ params: eventIdParamSchema, query: eventSalesQuerySchema }),
+  organizerController.getEventSales
+);
+
+// 11. Export attendee roster as CSV (Organizer owner or Admin)
+eventsRouter.get(
+  '/:id/attendees/export',
+  requireAuth,
+  requireRole('ORGANIZER'),
+  validate({ params: eventIdParamSchema, query: eventAttendeesExportQuerySchema }),
+  organizerController.exportEventAttendeesCsv
+);
+
+// 12. Paginated attendee list with search and filters (Organizer owner or Admin)
+eventsRouter.get(
+  '/:id/attendees',
+  requireAuth,
+  requireRole('ORGANIZER'),
+  validate({ params: eventIdParamSchema, query: eventAttendeesQuerySchema }),
+  organizerController.getEventAttendees
+);
+
+// 13. Event sales analytics, check-in rates, and daily buckets (Organizer owner or Admin)
+eventsRouter.get(
+  '/:id/analytics',
+  requireAuth,
+  requireRole('ORGANIZER'),
+  validate({ params: eventIdParamSchema, query: eventAnalyticsQuerySchema }),
+  organizerController.getEventAnalytics
 );
 
 export default eventsRouter;

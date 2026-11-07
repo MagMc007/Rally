@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import crypto from 'node:crypto';
 import { processEmailJob } from '../src/jobs/email.job.js';
-import * as resendModule from '../src/integrations/resend/client.js';
+import * as sendMail from '../src/integrations/smtp/client.js';
 import * as notificationRepo from '../src/modules/notifications/repository.js';
 import { NOTIFICATION_TEMPLATES, NOTIFICATION_STATUS } from '../src/modules/notifications/constants.js';
 
@@ -16,7 +16,7 @@ describe('Email Job Background Worker', () => {
 
     vi.spyOn(notificationRepo, 'findById').mockResolvedValue(mockLog);
     const updateSpy = vi.spyOn(notificationRepo, 'updateStatus').mockResolvedValue({});
-    const sendSpy = vi.spyOn(resendModule, 'sendMail').mockResolvedValue({ id: 'msg-success-789' });
+    const sendSpy = vi.spyOn(sendMail, 'sendMail').mockResolvedValue({ id: 'msg-success-789' });
 
     const job = {
       id: 'job-101',
@@ -53,8 +53,8 @@ describe('Email Job Background Worker', () => {
 
     vi.spyOn(notificationRepo, 'findById').mockResolvedValue(mockLog);
     const updateSpy = vi.spyOn(notificationRepo, 'updateStatus').mockResolvedValue({});
-    vi.spyOn(resendModule, 'sendMail').mockRejectedValue(
-      new Error('Temporary provider timeout with key re_test_secret123')
+    vi.spyOn(sendMail, 'sendMail').mockRejectedValue(
+      new Error('Temporary provider connection timeout')
     );
 
     const job = {
@@ -67,14 +67,14 @@ describe('Email Job Background Worker', () => {
       },
     };
 
-    await expect(processEmailJob(job)).rejects.toThrow('Temporary provider timeout with key re_***');
+    await expect(processEmailJob(job)).rejects.toThrow('Temporary provider connection timeout');
 
     expect(updateSpy).toHaveBeenCalledWith(
       logId,
       expect.objectContaining({
         status: NOTIFICATION_STATUS.PENDING,
         attempts: 2,
-        error: 'Temporary provider timeout with key re_***',
+        error: 'Temporary provider connection timeout',
       })
     );
   });
@@ -85,7 +85,7 @@ describe('Email Job Background Worker', () => {
 
     vi.spyOn(notificationRepo, 'findById').mockResolvedValue(mockLog);
     const updateSpy = vi.spyOn(notificationRepo, 'updateStatus').mockResolvedValue({});
-    vi.spyOn(resendModule, 'sendMail').mockRejectedValue(new Error('Recipient domain permanently rejected'));
+    vi.spyOn(sendMail, 'sendMail').mockRejectedValue(new Error('Recipient domain permanently rejected'));
 
     const job = {
       id: 'job-103',
