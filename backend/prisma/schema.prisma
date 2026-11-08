@@ -31,6 +31,7 @@ model User {
   orders                 Order[]
   refundsRequested       Refund[]                @relation("RefundRequester")
   refundsReviewed        Refund[]                @relation("RefundReviewer")
+  feeHistory             PlatformFeeHistory[]    @relation("FeeHistoryChanger")
 
   @@index([role])
   @@map("users")
@@ -257,6 +258,20 @@ model PlatformSettings {
   updatedAt          DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
 
   @@map("platform_settings")
+}
+
+model PlatformFeeHistory {
+  id                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  platformFeePercent Decimal  @map("platform_fee_percent") @db.Decimal(5, 2)
+  effectiveFrom      DateTime @default(now()) @map("effective_from") @db.Timestamp(6)
+  changedBy          String?  @map("changed_by") @db.Uuid
+  reason             String?  @db.Text
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamp(6)
+
+  changer            User?    @relation("FeeHistoryChanger", fields: [changedBy], references: [id], onDelete: SetNull)
+
+  @@index([effectiveFrom(sort: Desc)])
+  @@map("platform_fee_history")
 }
 
 enum TicketStatus {
