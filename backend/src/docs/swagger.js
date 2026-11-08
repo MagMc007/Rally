@@ -3417,6 +3417,587 @@ export const swaggerSpec = {
         },
       },
     },
+    '/api/admin/dashboard': {
+      get: {
+        tags: ['Admin'],
+        summary: 'Executive platform overview and operational summary',
+        description:
+          'Retrieves real-time platform metrics covering registered users, active organizers, event lifecycle distributions, Gross Merchandise Value (GMV), platform fee collections, and actionable pending queues.',
+        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+        responses: {
+          200: {
+            description: 'Platform overview metrics retrieved successfully',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/AdminDashboardResponse' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Forbidden: Administrator privileges required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/admin/transactions': {
+      get: {
+        tags: ['Admin'],
+        summary: 'List platform transactions with filters and pagination',
+        description:
+          'Returns a paginated ledger of platform transactions with filtering by status, date range, organizer, and customer search query.',
+        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+        parameters: [
+          {
+            name: 'status',
+            in: 'query',
+            required: false,
+            description: 'Filter by payment status',
+            schema: {
+              type: 'string',
+              enum: ['PENDING', 'SUCCESS', 'FAILED', 'REFUNDED'],
+            },
+          },
+          {
+            name: 'startDate',
+            in: 'query',
+            required: false,
+            description: 'Lower timestamp boundary (ISO 8601)',
+            schema: { type: 'string', format: 'date-time' },
+          },
+          {
+            name: 'endDate',
+            in: 'query',
+            required: false,
+            description: 'Upper timestamp boundary (ISO 8601)',
+            schema: { type: 'string', format: 'date-time' },
+          },
+          {
+            name: 'organizerId',
+            in: 'query',
+            required: false,
+            description: 'Filter by organizer UUID',
+            schema: { type: 'string', format: 'uuid' },
+          },
+          {
+            name: 'search',
+            in: 'query',
+            required: false,
+            description: 'Substring search on transaction reference or customer name',
+            schema: { type: 'string' },
+          },
+          {
+            name: 'page',
+            in: 'query',
+            required: false,
+            description: 'Page index (1-based)',
+            schema: { type: 'integer', minimum: 1, default: 1 },
+          },
+          {
+            name: 'limit',
+            in: 'query',
+            required: false,
+            description: 'Page size limit',
+            schema: { type: 'integer', minimum: 1, maximum: 100, default: 20 },
+          },
+        ],
+        responses: {
+          200: {
+            description: 'Paginated transactions ledger',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/AdminTransactionsResponse' },
+              },
+            },
+          },
+          400: {
+            description: 'Validation failed',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Forbidden: Administrator privileges required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/admin/transactions/{id}': {
+      get: {
+        tags: ['Admin'],
+        summary: 'Retrieve comprehensive transaction details',
+        description:
+          'Deep-inspection projection for a single transaction by UUID or external gateway reference, including order, buyer, ticket tiers, issued tickets, and refunds history.',
+        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            description: 'Transaction primary key UUID or Chapa transaction reference',
+            schema: { type: 'string' },
+          },
+        ],
+        responses: {
+          200: {
+            description: 'Comprehensive transaction details',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/AdminTransactionDetailResponse' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Forbidden: Administrator privileges required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          404: {
+            description: 'Transaction not found',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/admin/settlements': {
+      get: {
+        tags: ['Admin'],
+        summary: 'Organizer settlements overview',
+        description:
+          'Aggregated settlement ledger calculating net payout eligibility per organizer for completed events, deducting platform fees and processed refunds.',
+        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+        parameters: [
+          {
+            name: 'from',
+            in: 'query',
+            required: false,
+            description: 'Lower timestamp boundary (ISO 8601)',
+            schema: { type: 'string', format: 'date-time' },
+          },
+          {
+            name: 'to',
+            in: 'query',
+            required: false,
+            description: 'Upper timestamp boundary (ISO 8601)',
+            schema: { type: 'string', format: 'date-time' },
+          },
+          {
+            name: 'search',
+            in: 'query',
+            required: false,
+            description: 'Search organizer by name, username, or business name',
+            schema: { type: 'string' },
+          },
+          {
+            name: 'page',
+            in: 'query',
+            required: false,
+            description: 'Page index (1-based)',
+            schema: { type: 'integer', minimum: 1, default: 1 },
+          },
+          {
+            name: 'limit',
+            in: 'query',
+            required: false,
+            description: 'Items per page',
+            schema: { type: 'integer', minimum: 1, maximum: 100, default: 20 },
+          },
+        ],
+        responses: {
+          200: {
+            description: 'Organizer settlements overview ledger',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/AdminSettlementsResponse' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Forbidden: Administrator privileges required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/admin/settlements/{id}': {
+      get: {
+        tags: ['Admin'],
+        summary: 'Organizer event-level settlement ledger breakdown',
+        description:
+          'Retrieves event-by-event and order-level breakdown for a specific organizer, identifying settlement eligibility, revenue splits, and refund adjustments.',
+        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            description: 'Organizer UUID',
+            schema: { type: 'string', format: 'uuid' },
+          },
+          {
+            name: 'from',
+            in: 'query',
+            required: false,
+            description: 'Lower timestamp boundary (ISO 8601)',
+            schema: { type: 'string', format: 'date-time' },
+          },
+          {
+            name: 'to',
+            in: 'query',
+            required: false,
+            description: 'Upper timestamp boundary (ISO 8601)',
+            schema: { type: 'string', format: 'date-time' },
+          },
+        ],
+        responses: {
+          200: {
+            description: 'Organizer settlement ledger detail',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/AdminSettlementDetailResponse' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Forbidden: Administrator privileges required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          404: {
+            description: 'Organizer not found',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/admin/platform-fees': {
+      get: {
+        tags: ['Admin'],
+        summary: 'Platform commission fee configuration and history',
+        description:
+          'Retrieves current active platform commission rate, total platform fees collected across all transactions, and history of rate modifications.',
+        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+        responses: {
+          200: {
+            description: 'Platform fee settings and audit history',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/AdminPlatformFeesResponse' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Forbidden: Administrator privileges required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+      patch: {
+        tags: ['Admin'],
+        summary: 'Update platform commission fee percentage',
+        description:
+          'Updates the global platform commission percentage rate within an atomic transaction and records an immutable audit log entry.',
+        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/UpdatePlatformFeePayload' },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: 'Platform fee percentage updated successfully',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    success: { type: 'boolean', example: true },
+                    data: {
+                      type: 'object',
+                      properties: {
+                        currentRate: { type: 'string', example: '7.50' },
+                        updatedAt: { type: 'string', format: 'date-time' },
+                        historyEntry: {
+                          type: 'object',
+                          properties: {
+                            id: { type: 'string', format: 'uuid' },
+                            feePercent: { type: 'string', example: '7.50' },
+                            effectiveFrom: { type: 'string', format: 'date-time' },
+                            reason: { type: 'string', example: 'Annual commission adjustment' },
+                            changedBy: {
+                              type: 'object',
+                              nullable: true,
+                              properties: {
+                                id: { type: 'string', format: 'uuid' },
+                                name: { type: 'string', example: 'Admin User' },
+                                username: { type: 'string', example: 'admin' },
+                              },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          400: {
+            description: 'Validation failed (e.g. fee percentage outside 0-100 range)',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Forbidden: Administrator privileges required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/admin/audit-logs': {
+      get: {
+        tags: ['Admin'],
+        summary: 'Query platform audit logs with filters and pagination',
+        description:
+          'Searches immutable platform audit logs by actor, action identifier, entity type, entity UUID, and date range.',
+        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+        parameters: [
+          {
+            name: 'userId',
+            in: 'query',
+            required: false,
+            description: 'Actor user UUID',
+            schema: { type: 'string', format: 'uuid' },
+          },
+          {
+            name: 'action',
+            in: 'query',
+            required: false,
+            description: 'Action identifier (e.g. EVENT_PUBLISHED, PLATFORM_FEE_CHANGED)',
+            schema: { type: 'string' },
+          },
+          {
+            name: 'entityType',
+            in: 'query',
+            required: false,
+            description: 'Entity type (e.g. EVENT, USER, ORDER, PAYMENT)',
+            schema: { type: 'string' },
+          },
+          {
+            name: 'entityId',
+            in: 'query',
+            required: false,
+            description: 'Entity UUID',
+            schema: { type: 'string', format: 'uuid' },
+          },
+          {
+            name: 'from',
+            in: 'query',
+            required: false,
+            description: 'Lower timestamp boundary (ISO 8601)',
+            schema: { type: 'string', format: 'date-time' },
+          },
+          {
+            name: 'to',
+            in: 'query',
+            required: false,
+            description: 'Upper timestamp boundary (ISO 8601)',
+            schema: { type: 'string', format: 'date-time' },
+          },
+          {
+            name: 'page',
+            in: 'query',
+            required: false,
+            description: 'Page index (1-based)',
+            schema: { type: 'integer', minimum: 1, default: 1 },
+          },
+          {
+            name: 'limit',
+            in: 'query',
+            required: false,
+            description: 'Page size limit',
+            schema: { type: 'integer', minimum: 1, maximum: 100, default: 20 },
+          },
+        ],
+        responses: {
+          200: {
+            description: 'Paginated audit logs list',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/AdminAuditLogsResponse' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Forbidden: Administrator privileges required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/admin/audit-logs/{id}': {
+      get: {
+        tags: ['Admin'],
+        summary: 'Retrieve single audit log entry by ID',
+        description:
+          'Retrieves a single immutable audit log record including actor details, entity identifiers, and before/after metadata.',
+        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            description: 'Audit log UUID',
+            schema: { type: 'string', format: 'uuid' },
+          },
+        ],
+        responses: {
+          200: {
+            description: 'Audit log entry retrieved successfully',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/AdminAuditLogDetailResponse' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Forbidden: Administrator privileges required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          404: {
+            description: 'Audit log entry not found',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
   },
   components: {
     securitySchemes: {
@@ -5081,6 +5662,462 @@ export const swaggerSpec = {
                     platformFees: { type: 'string', example: '225.00' },
                     netRevenue: { type: 'string', example: '4275.00' },
                   },
+                },
+              },
+            },
+          },
+        },
+      },
+      AdminDashboardResponse: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: true },
+          data: {
+            type: 'object',
+            properties: {
+              users: {
+                type: 'object',
+                properties: {
+                  total: { type: 'integer', example: 1250 },
+                  byRole: {
+                    type: 'object',
+                    properties: {
+                      USER: { type: 'integer', example: 1100 },
+                      ORGANIZER: { type: 'integer', example: 145 },
+                      ADMIN: { type: 'integer', example: 5 },
+                    },
+                  },
+                },
+              },
+              organizers: {
+                type: 'object',
+                properties: {
+                  totalApproved: { type: 'integer', example: 145 },
+                  pendingApplications: { type: 'integer', example: 8 },
+                },
+              },
+              events: {
+                type: 'object',
+                properties: {
+                  total: { type: 'integer', example: 340 },
+                  byStatus: {
+                    type: 'object',
+                    properties: {
+                      DRAFT: { type: 'integer', example: 45 },
+                      PUBLISHED: { type: 'integer', example: 120 },
+                      CLOSED: { type: 'integer', example: 15 },
+                      CANCELLED: { type: 'integer', example: 10 },
+                      COMPLETED: { type: 'integer', example: 150 },
+                    },
+                  },
+                  flaggedForModeration: { type: 'integer', example: 3 },
+                },
+              },
+              financials: {
+                type: 'object',
+                properties: {
+                  grossMerchandiseValue: { type: 'string', example: '3500000.00' },
+                  platformFeesCollected: { type: 'string', example: '175000.00' },
+                  netOrganizerRevenue: { type: 'string', example: '3325000.00' },
+                  totalRefundedAmount: { type: 'string', example: '25000.00' },
+                  successfulPaymentsCount: { type: 'integer', example: 5400 },
+                  refundedPaymentsCount: { type: 'integer', example: 35 },
+                },
+              },
+              actionablePending: {
+                type: 'object',
+                properties: {
+                  pendingOrganizerApplications: { type: 'integer', example: 8 },
+                  pendingRefundRequests: { type: 'integer', example: 4 },
+                  flaggedEvents: { type: 'integer', example: 3 },
+                },
+              },
+            },
+          },
+        },
+      },
+      AdminTransactionsResponse: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: true },
+          data: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                id: { type: 'string', format: 'uuid' },
+                transactionId: { type: 'string', example: 'rally-ord-12345' },
+                amount: { type: 'string', example: '500.00' },
+                status: { type: 'string', example: 'SUCCESS' },
+                paymentMethod: { type: 'string', example: 'Telebirr' },
+                platformFee: { type: 'string', example: '25.00' },
+                organizerAmount: { type: 'string', example: '475.00' },
+                paidAt: { type: 'string', format: 'date-time' },
+                createdAt: { type: 'string', format: 'date-time' },
+                order: {
+                  type: 'object',
+                  nullable: true,
+                  properties: {
+                    id: { type: 'string', format: 'uuid' },
+                    quantity: { type: 'integer', example: 2 },
+                    totalAmount: { type: 'string', example: '500.00' },
+                    status: { type: 'string', example: 'PAID' },
+                    user: {
+                      type: 'object',
+                      nullable: true,
+                      properties: {
+                        id: { type: 'string', format: 'uuid' },
+                        name: { type: 'string', example: 'John Doe' },
+                        username: { type: 'string', example: 'johndoe' },
+                      },
+                    },
+                    ticketType: {
+                      type: 'object',
+                      nullable: true,
+                      properties: {
+                        id: { type: 'string', format: 'uuid' },
+                        name: { type: 'string', example: 'VIP' },
+                        price: { type: 'string', example: '250.00' },
+                        event: {
+                          type: 'object',
+                          nullable: true,
+                          properties: {
+                            id: { type: 'string', format: 'uuid' },
+                            title: { type: 'string', example: 'Addis Music Fest' },
+                            organizer: {
+                              type: 'object',
+                              nullable: true,
+                              properties: {
+                                id: { type: 'string', format: 'uuid' },
+                                name: { type: 'string', example: 'Event Producer' },
+                                businessName: { type: 'string', example: 'Producer Ent' },
+                              },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+                refunds: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      id: { type: 'string', format: 'uuid' },
+                      amount: { type: 'string', example: '500.00' },
+                      status: { type: 'string', example: 'PROCESSED' },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          meta: { $ref: '#/components/schemas/PaginationMeta' },
+        },
+      },
+      AdminTransactionDetailResponse: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: true },
+          data: {
+            type: 'object',
+            properties: {
+              id: { type: 'string', format: 'uuid' },
+              transactionId: { type: 'string', example: 'rally-ord-12345' },
+              amount: { type: 'string', example: '500.00' },
+              status: { type: 'string', example: 'SUCCESS' },
+              paymentMethod: { type: 'string', example: 'Telebirr' },
+              platformFee: { type: 'string', example: '25.00' },
+              organizerAmount: { type: 'string', example: '475.00' },
+              paidAt: { type: 'string', format: 'date-time' },
+              createdAt: { type: 'string', format: 'date-time' },
+              buyer: {
+                type: 'object',
+                nullable: true,
+                properties: {
+                  id: { type: 'string', format: 'uuid' },
+                  name: { type: 'string', example: 'Jane Doe' },
+                  username: { type: 'string', example: 'janedoe' },
+                  email: { type: 'string', format: 'email', example: 'jane@example.com' },
+                },
+              },
+              order: {
+                type: 'object',
+                nullable: true,
+                properties: {
+                  id: { type: 'string', format: 'uuid' },
+                  quantity: { type: 'integer', example: 2 },
+                  totalAmount: { type: 'string', example: '500.00' },
+                  status: { type: 'string', example: 'PAID' },
+                  createdAt: { type: 'string', format: 'date-time' },
+                },
+              },
+              event: {
+                type: 'object',
+                nullable: true,
+                properties: {
+                  id: { type: 'string', format: 'uuid' },
+                  title: { type: 'string', example: 'Summer Gala 2026' },
+                  location: { type: 'string', example: 'Addis Ababa' },
+                  startAt: { type: 'string', format: 'date-time' },
+                  endAt: { type: 'string', format: 'date-time' },
+                  status: { type: 'string', example: 'PUBLISHED' },
+                  organizer: {
+                    type: 'object',
+                    nullable: true,
+                    properties: {
+                      id: { type: 'string', format: 'uuid' },
+                      name: { type: 'string', example: 'Mega Events' },
+                      businessName: { type: 'string', example: 'Mega Events LLC' },
+                      email: { type: 'string', format: 'email', example: 'info@mega.com' },
+                    },
+                  },
+                },
+              },
+              ticketType: {
+                type: 'object',
+                nullable: true,
+                properties: {
+                  id: { type: 'string', format: 'uuid' },
+                  name: { type: 'string', example: 'VIP Pass' },
+                  price: { type: 'string', example: '250.00' },
+                },
+              },
+              tickets: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    id: { type: 'string', format: 'uuid' },
+                    ticketCode: { type: 'string', example: 'RLY-ABC1234' },
+                    status: { type: 'string', example: 'VALID' },
+                    checkedInAt: { type: 'string', format: 'date-time', nullable: true },
+                  },
+                },
+              },
+              refunds: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    id: { type: 'string', format: 'uuid' },
+                    amount: { type: 'string', example: '500.00' },
+                    reason: { type: 'string', example: 'Event rescheduled' },
+                    status: { type: 'string', example: 'PROCESSED' },
+                    reviewedAt: { type: 'string', format: 'date-time', nullable: true },
+                    reviewer: {
+                      type: 'object',
+                      nullable: true,
+                      properties: {
+                        id: { type: 'string', format: 'uuid' },
+                        name: { type: 'string', example: 'Admin Reviewer' },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      AdminSettlementsResponse: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: true },
+          data: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                organizer: {
+                  type: 'object',
+                  properties: {
+                    id: { type: 'string', format: 'uuid' },
+                    name: { type: 'string', example: 'Music Producer' },
+                    username: { type: 'string', example: 'musicproducer' },
+                    businessName: { type: 'string', example: 'Harmonic Sounds' },
+                    email: { type: 'string', format: 'email', example: 'producer@harmonic.com' },
+                  },
+                },
+                completedEventsCount: { type: 'integer', example: 4 },
+                successfulPaymentsCount: { type: 'integer', example: 350 },
+                grossSales: { type: 'string', example: '175000.00' },
+                platformFees: { type: 'string', example: '8750.00' },
+                netSales: { type: 'string', example: '166250.00' },
+                refundsAmount: { type: 'string', example: '2500.00' },
+                netPayableBalance: { type: 'string', example: '163750.00' },
+              },
+            },
+          },
+          meta: { $ref: '#/components/schemas/PaginationMeta' },
+        },
+      },
+      AdminSettlementDetailResponse: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: true },
+          data: {
+            type: 'object',
+            properties: {
+              organizer: {
+                type: 'object',
+                properties: {
+                  id: { type: 'string', format: 'uuid' },
+                  name: { type: 'string', example: 'Music Producer' },
+                  username: { type: 'string', example: 'musicproducer' },
+                  businessName: { type: 'string', example: 'Harmonic Sounds' },
+                  email: { type: 'string', format: 'email', example: 'producer@harmonic.com' },
+                  phone: { type: 'string', example: '+251911234567', nullable: true },
+                },
+              },
+              events: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    id: { type: 'string', format: 'uuid' },
+                    title: { type: 'string', example: 'Grand Symphony' },
+                    status: { type: 'string', example: 'COMPLETED' },
+                    startAt: { type: 'string', format: 'date-time' },
+                    endAt: { type: 'string', format: 'date-time' },
+                    isSettlementEligible: { type: 'boolean', example: true },
+                    grossSales: { type: 'string', example: '75000.00' },
+                    platformFees: { type: 'string', example: '3750.00' },
+                    netSales: { type: 'string', example: '71250.00' },
+                    refundsAmount: { type: 'string', example: '1000.00' },
+                    payableBalance: { type: 'string', example: '70250.00' },
+                  },
+                },
+              },
+              totals: {
+                type: 'object',
+                properties: {
+                  grossSales: { type: 'string', example: '175000.00' },
+                  platformFees: { type: 'string', example: '8750.00' },
+                  netSales: { type: 'string', example: '166250.00' },
+                  refundsAmount: { type: 'string', example: '2500.00' },
+                  netPayableBalance: { type: 'string', example: '163750.00' },
+                },
+              },
+            },
+          },
+        },
+      },
+      AdminPlatformFeesResponse: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: true },
+          data: {
+            type: 'object',
+            properties: {
+              currentRate: { type: 'string', example: '5.00' },
+              totalCollected: { type: 'string', example: '185000.00' },
+              history: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    id: { type: 'string', format: 'uuid' },
+                    feePercent: { type: 'string', example: '5.00' },
+                    effectiveFrom: { type: 'string', format: 'date-time' },
+                    reason: { type: 'string', example: 'Initial platform baseline', nullable: true },
+                    changedBy: {
+                      type: 'object',
+                      nullable: true,
+                      properties: {
+                        id: { type: 'string', format: 'uuid' },
+                        name: { type: 'string', example: 'Admin User' },
+                      },
+                    },
+                    createdAt: { type: 'string', format: 'date-time' },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      UpdatePlatformFeePayload: {
+        type: 'object',
+        required: ['feePercent'],
+        properties: {
+          feePercent: {
+            type: 'number',
+            minimum: 0,
+            maximum: 100,
+            example: 6.5,
+            description: 'New global commission percentage rate',
+          },
+          reason: {
+            type: 'string',
+            maxLength: 500,
+            example: 'Quarterly commission adjustment',
+            description: 'Administrative reason for rate adjustment',
+          },
+        },
+      },
+      AdminAuditLogsResponse: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: true },
+          data: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                id: { type: 'string', format: 'uuid' },
+                action: { type: 'string', example: 'EVENT_PUBLISHED' },
+                entityType: { type: 'string', example: 'EVENT' },
+                entityId: { type: 'string', format: 'uuid' },
+                metadata: { type: 'object', nullable: true },
+                ipAddress: { type: 'string', example: '192.168.1.1', nullable: true },
+                createdAt: { type: 'string', format: 'date-time' },
+                user: {
+                  type: 'object',
+                  nullable: true,
+                  properties: {
+                    id: { type: 'string', format: 'uuid' },
+                    name: { type: 'string', example: 'Organizer User' },
+                    username: { type: 'string', example: 'orguser' },
+                    role: { type: 'string', example: 'ORGANIZER' },
+                  },
+                },
+              },
+            },
+          },
+          meta: { $ref: '#/components/schemas/PaginationMeta' },
+        },
+      },
+      AdminAuditLogDetailResponse: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: true },
+          data: {
+            type: 'object',
+            properties: {
+              id: { type: 'string', format: 'uuid' },
+              action: { type: 'string', example: 'PLATFORM_FEE_CHANGED' },
+              entityType: { type: 'string', example: 'PLATFORM_SETTINGS' },
+              entityId: { type: 'string', format: 'uuid' },
+              metadata: {
+                type: 'object',
+                properties: {
+                  previousFeePercent: { type: 'string', example: '5.00' },
+                  newFeePercent: { type: 'string', example: '6.50' },
+                  reason: { type: 'string', example: 'Periodic commission review' },
+                },
+              },
+              ipAddress: { type: 'string', example: '127.0.0.1', nullable: true },
+              createdAt: { type: 'string', format: 'date-time' },
+              user: {
+                type: 'object',
+                nullable: true,
+                properties: {
+                  id: { type: 'string', format: 'uuid' },
+                  name: { type: 'string', example: 'Super Admin' },
+                  username: { type: 'string', example: 'superadmin' },
+                  role: { type: 'string', example: 'ADMIN' },
                 },
               },
             },
