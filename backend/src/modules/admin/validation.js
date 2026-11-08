@@ -1,17 +1,12 @@
 import { z } from 'zod';
 
 /**
- * Common regex for validating standard UUID identifiers.
- */
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-/**
  * Validates route parameters requiring a UUID format.
  */
 export const uuidParamSchema = z.object({
   id: z
     .string({ required_error: 'Identifier is required' })
-    .regex(UUID_REGEX, 'Identifier must be a valid UUID'),
+    .uuid('Identifier must be a valid UUID'),
 });
 
 /**
@@ -34,7 +29,7 @@ export const listTransactionsQuerySchema = z.object({
     .optional(),
   startDate: z.string().datetime({ message: 'startDate must be a valid ISO 8601 date-time string' }).optional(),
   endDate: z.string().datetime({ message: 'endDate must be a valid ISO 8601 date-time string' }).optional(),
-  organizerId: z.string().regex(UUID_REGEX, 'organizerId must be a valid UUID').optional(),
+  organizerId: z.string().uuid('organizerId must be a valid UUID').optional(),
   search: z.string().trim().max(100).optional(),
   page: z.coerce.number().int().min(1, 'Page must be greater than or equal to 1').default(1),
   limit: z.coerce.number().int().min(1).max(100, 'Limit cannot exceed 100').default(20),
@@ -74,10 +69,10 @@ export const updatePlatformFeeSchema = z.object({
  * Query schema for searching and filtering platform audit logs.
  */
 export const listAuditLogsQuerySchema = z.object({
-  userId: z.string().regex(UUID_REGEX, 'userId must be a valid UUID').optional(),
+  userId: z.string().uuid('userId must be a valid UUID').optional(),
   action: z.string().trim().max(100).optional(),
   entityType: z.string().trim().max(100).optional(),
-  entityId: z.string().regex(UUID_REGEX, 'entityId must be a valid UUID').optional(),
+  entityId: z.string().uuid('entityId must be a valid UUID').optional(),
   from: z.string().datetime({ message: 'from must be a valid ISO 8601 date-time string' }).optional(),
   to: z.string().datetime({ message: 'to must be a valid ISO 8601 date-time string' }).optional(),
   page: z.coerce.number().int().min(1, 'Page must be greater than or equal to 1').default(1),
