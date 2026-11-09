@@ -426,6 +426,129 @@ export async function getAuditLogById(id) {
   return log;
 }
 
+/**
+ * Formats a platform payout entity with relational organizer details for administrative monitoring.
+ *
+ * @param {object} payout
+ * @returns {object|null}
+ */
+export function formatAdminPayoutResponse(payout) {
+  if (!payout) return null;
+  return {
+    id: payout.id,
+    organizerId: payout.organizerId,
+    amount: formatDecimal(payout.amount),
+    status: payout.status,
+    bankCode: payout.bankCode || null,
+    bankName: payout.bankName,
+    accountNumber: payout.accountNumber,
+    accountName: payout.accountName,
+    payoutReference: payout.payoutReference,
+    gatewayReference: payout.gatewayReference || null,
+    failureReason: payout.failureReason || null,
+    processedAt: payout.processedAt || null,
+    createdAt: payout.createdAt,
+    updatedAt: payout.updatedAt,
+    organizer: payout.organizer
+      ? {
+          id: payout.organizer.id,
+          name: payout.organizer.name,
+          username: payout.organizer.username,
+          email:
+            payout.organizer.email ||
+            payout.organizer.organizerVerification?.applicantEmail ||
+            null,
+          businessName:
+            payout.organizer.organizerVerification?.businessName || null,
+          phone: payout.organizer.organizerVerification?.phone || null,
+        }
+      : undefined,
+  };
+}
+
+/**
+ * Surveillance query listing all organizer payouts across the platform.
+ * Note: Admins have read-only visibility and cannot modify or approve organizer payouts.
+ *
+ * @param {object} [queryParams]
+ * @returns {Promise<{ payouts: Array<object>, meta: object }>}
+ */
+export async function listPlatformPayouts(queryParams = {}) {
+  const { limit, offset, page } = getPagination(queryParams.page, queryParams.limit);
+
+  const result = await adminRepository.listAllPlatformPayouts({
+    status: queryParams.status,
+    organizerId: queryParams.organizerId,
+    search: queryParams.search,
+    startDate: queryParams.startDate,
+    endDate: queryParams.endDate,
+    page,
+    limit,
+  });
+
+  const payouts = result.payouts.map(formatAdminPayoutResponse);
+  const meta = buildPaginationMeta(result.total, page, limit);
+
+  return { payouts, meta };
+}
+
+/**
+ * Retrieves full audit and relational details for a single payout.
+ *
+ * @param {string} id UUID or payoutReference
+ * @returns {Promise<object>}
+ */
+export async function getPlatformPayoutDetail(id) {
+  const payout = await adminRepository.findPlatformPayoutById(id);
+  if (!payout) {
+    throw new NotFoundError('Payout record not found');
+  }
+
+  return formatAdminPayoutResponse(payout);
+}
+
+/**
+ * Updates platform configuration settings, such as minimum withdrawal threshold.
+ *
+ * @param {object} data
+ * @param {string|number} data.minPayoutAmount Minimum withdrawal amount in ETB
+ * @param {object} [context]
+ * @param {string} [context.actorId]
+ * @param {string} [context.ipAddress]
+ * @returns {Promise<object>} Updated settings projection
+ */
+export async function updatePlatformSettings(data, { actorId, ipAddress } = {}) {
+  const minPayoutAmount = new Prisma.Decimal(data.minPayoutAmount);
+
+  if (minPayoutAmount.isNegative()) {
+    throw new ValidationError('Minimum payout amount must be greater than or equal to 0');
+  }
+
+  return withTransaction(async (tx) => {
+    const updated = await adminRepository.updatePlatformMinPayout(minPayoutAmount, tx);
+
+    await auditService.record(
+      {
+        userId: actorId || null,
+        action: AUDIT_ACTIONS.PLATFORM_SETTINGS_UPDATED,
+        entityType: AUDIT_ENTITIES.PLATFORM_SETTINGS,
+        entityId: updated.id,
+        metadata: {
+          minPayoutAmount: formatDecimal(updated.minPayoutAmount),
+        },
+        ipAddress,
+      },
+      tx
+    );
+
+    return {
+      id: updated.id,
+      minPayoutAmount: formatDecimal(updated.minPayoutAmount),
+      updatedAt: updated.updatedAt,
+    };
+  });
+}
+
 export const adminService = {
   formatDecimal,
   getDashboardOverview,
@@ -437,6 +560,10 @@ export const adminService = {
   updatePlatformFee,
   listAuditLogs,
   getAuditLogById,
+  formatAdminPayoutResponse,
+  listPlatformPayouts,
+  getPlatformPayoutDetail,
+  updatePlatformSettings,
 };
 
 export default adminService;

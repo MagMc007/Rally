@@ -1,4 +1,5 @@
 import * as organizerService from './service.js';
+import * as payoutWebhookHandler from './webhook.js';
 
 /**
  * Handles POST /api/organizers/apply
@@ -207,6 +208,120 @@ export async function getEventAnalytics(req, res, next) {
   }
 }
 
+/**
+ * Handles GET /api/organizers/payouts/balance
+ * Retrieves live payout balance and withdrawal limits.
+ */
+export async function getPayoutBalance(req, res, next) {
+  try {
+    const balance = await organizerService.getPayoutBalance(req.user.id);
+    res.status(200).json({
+      success: true,
+      data: balance,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * Handles POST /api/organizers/payouts
+ * Orders a payout disbursement with balance check and 3-phase gateway dispatch.
+ */
+export async function orderPayout(req, res, next) {
+  try {
+    const payout = await organizerService.orderPayout(req.user.id, req.body, {
+      ipAddress: req.ip || req.socket?.remoteAddress,
+      userAgent: req.get('user-agent'),
+    });
+    res.status(201).json({
+      success: true,
+      message: 'Payout request processed successfully',
+      data: payout,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * Handles GET /api/organizers/payouts
+ * Lists payouts requested by the authenticated organizer.
+ */
+export async function listPayouts(req, res, next) {
+  try {
+    const { payouts, meta } = await organizerService.listOrganizerPayouts(
+      req.user.id,
+      req.query
+    );
+    res.status(200).json({
+      success: true,
+      data: payouts,
+      meta,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * Handles GET /api/organizers/payouts/:id
+ * Retrieves full details for a single organizer payout.
+ */
+export async function getPayoutDetail(req, res, next) {
+  try {
+    const payout = await organizerService.getOrganizerPayoutDetail(
+      req.user.id,
+      req.params.id
+    );
+    res.status(200).json({
+      success: true,
+      data: payout,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * Handles POST /api/organizers/payouts/:id/verify
+ * Re-verifies live gateway status for a pending or processing payout.
+ */
+export async function verifyPayout(req, res, next) {
+  try {
+    await organizerService.getOrganizerPayoutDetail(req.user.id, req.params.id);
+    const payout = await organizerService.verifyPayoutStatus(req.params.id);
+    res.status(200).json({
+      success: true,
+      data: payout,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * Handles POST /api/organizers/payouts/webhook
+ * Processes incoming webhook notifications from the payment gateway for payouts.
+ */
+export async function handlePayoutWebhook(req, res, next) {
+  try {
+    const signature =
+      req.headers['x-chapa-signature'] || req.headers['chapa-signature'];
+    const result = await payoutWebhookHandler.handlePayoutWebhook({
+      rawBody: req.rawBody,
+      signature,
+      payload: req.body,
+    });
+    res.status(200).json({
+      success: true,
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
 export default {
   apply,
   getOwnApplication,
@@ -219,4 +334,10 @@ export default {
   getEventAttendees,
   exportEventAttendeesCsv,
   getEventAnalytics,
+  getPayoutBalance,
+  orderPayout,
+  listPayouts,
+  getPayoutDetail,
+  verifyPayout,
+  handlePayoutWebhook,
 };

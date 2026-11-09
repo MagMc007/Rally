@@ -236,4 +236,18 @@ export const notify = {
       data,
     });
   },
+
+  /**
+   * Confirms a settlement payout disbursement to an organizer.
+   */
+  async organizerPayout(data) {
+    return enqueueNotification({
+      to: data.to,
+      userId: data.userId || null,
+      entityId: data.payoutId || null,
+      template: NOTIFICATION_TEMPLATES.ORGANIZER_PAYOUT,
+      type: NOTIFICATION_TYPES.ORGANIZER_PAYOUT,
+      data,
+    });
+  },
 };

@@ -662,6 +662,215 @@ export async function getEventAnalyticsData(eventId, { from, to } = {}, db = pri
   };
 }
 
+/**
+ * Relational projection for organizer payout records.
+ */
+const PAYOUT_PROJECTION = {
+  id: true,
+  organizerId: true,
+  amount: true,
+  status: true,
+  bankCode: true,
+  bankName: true,
+  accountNumber: true,
+  accountName: true,
+  payoutReference: true,
+  gatewayReference: true,
+  failureReason: true,
+  processedAt: true,
+  createdAt: true,
+  updatedAt: true,
+};
+
+/**
+ * Calculates current available payout balance and minimum withdrawal limits for an organizer.
+ *
+ * @param {string} organizerId Organizer user UUID
+ * @param {import('@prisma/client').PrismaClient|import('@prisma/client').Prisma.TransactionClient} [db=prisma]
+ * @returns {Promise<{
+ *   completedNetSales: import('@prisma/client').Prisma.Decimal,
+ *   refundsDeducted: import('@prisma/client').Prisma.Decimal,
+ *   totalPayoutsDeducted: import('@prisma/client').Prisma.Decimal,
+ *   availableBalance: import('@prisma/client').Prisma.Decimal,
+ *   minPayoutAmount: import('@prisma/client').Prisma.Decimal,
+ *   activePayoutsCount: number,
+ * }>}
+ */
+export async function getOrganizerPayoutBalance(organizerId, db = prisma) {
+  const [salesSummary, payoutsAggregate, settings] = await Promise.all([
+    db.$queryRaw`
+      SELECT 
+        COALESCE(SUM(p.organizer_amount) FILTER (WHERE p.status = 'SUCCESS'), 0)::numeric(12,2) AS "netSales",
+        COALESCE(SUM(r.amount) FILTER (WHERE r.status = 'PROCESSED'), 0)::numeric(12,2) AS "refundsAmount"
+      FROM events e
+      JOIN ticket_types tt ON tt.event_id = e.id
+      JOIN orders o ON o.ticket_type_id = tt.id
+      LEFT JOIN payments p ON p.order_id = o.id
+      LEFT JOIN refunds r ON r.order_id = o.id
+      WHERE e.organizer_id = ${organizerId}::uuid
+        AND e.status = 'COMPLETED'
+    `,
+    db.payout.aggregate({
+      where: {
+        organizerId,
+        status: { in: ['PENDING', 'PROCESSING', 'COMPLETED'] },
+      },
+      _sum: { amount: true },
+      _count: { id: true },
+    }),
+    db.platformSettings.findFirst({
+      orderBy: { createdAt: 'desc' },
+      select: { minPayoutAmount: true },
+    }),
+  ]);
+
+  const row = salesSummary[0] || { netSales: '0.00', refundsAmount: '0.00' };
+  const completedNetSales = new Prisma.Decimal(row.netSales || 0);
+  const refundsDeducted = new Prisma.Decimal(row.refundsAmount || 0);
+  const totalPayoutsDeducted = new Prisma.Decimal(payoutsAggregate._sum.amount || 0);
+  const minPayoutAmount = new Prisma.Decimal(settings?.minPayoutAmount || 500);
+
+  const rawAvailable = completedNetSales.sub(refundsDeducted).sub(totalPayoutsDeducted);
+  const availableBalance = rawAvailable.isNegative() ? new Prisma.Decimal(0) : rawAvailable;
+
+  return {
+    completedNetSales,
+    refundsDeducted,
+    totalPayoutsDeducted,
+    availableBalance,
+    minPayoutAmount,
+    activePayoutsCount: payoutsAggregate._count.id || 0,
+  };
+}
+
+/**
+ * Acquires an exclusive row-level lock on the organizer user record to serialize concurrent payout requests.
+ *
+ * @param {string} organizerId Organizer UUID
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx
+ * @returns {Promise<object|null>}
+ */
+export async function lockOrganizerForPayout(organizerId, tx) {
+  const rows = await tx.$queryRaw`
+    SELECT id FROM users
+    WHERE id = ${organizerId}::uuid
+    FOR UPDATE
+  `;
+  return rows[0] || null;
+}
+
+/**
+ * Creates a new payout disbursement record.
+ *
+ * @param {object} data
+ * @param {string} data.organizerId
+ * @param {import('@prisma/client').Prisma.Decimal|string|number} data.amount
+ * @param {string} [data.status='PENDING']
+ * @param {string} [data.bankCode]
+ * @param {string} data.bankName
+ * @param {string} data.accountNumber
+ * @param {string} data.accountName
+ * @param {string} data.payoutReference
+ * @param {string} [data.gatewayReference]
+ * @param {import('@prisma/client').PrismaClient|import('@prisma/client').Prisma.TransactionClient} [db=prisma]
+ * @returns {Promise<object>}
+ */
+export async function createPayout(data, db = prisma) {
+  return db.payout.create({
+    data: {
+      organizerId: data.organizerId,
+      amount: data.amount,
+      status: data.status || 'PENDING',
+      bankCode: data.bankCode || null,
+      bankName: data.bankName,
+      accountNumber: data.accountNumber,
+      accountName: data.accountName,
+      payoutReference: data.payoutReference,
+      gatewayReference: data.gatewayReference || null,
+    },
+    select: PAYOUT_PROJECTION,
+  });
+}
+
+/**
+ * Retrieves a single payout record by UUID or unique payout reference.
+ *
+ * @param {string} id UUID or payoutReference
+ * @param {import('@prisma/client').PrismaClient|import('@prisma/client').Prisma.TransactionClient} [db=prisma]
+ * @returns {Promise<object|null>}
+ */
+export async function findPayoutById(id, db = prisma) {
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
+  const where = isUuid ? { OR: [{ id }, { payoutReference: id }] } : { payoutReference: id };
+
+  return db.payout.findFirst({
+    where,
+    select: PAYOUT_PROJECTION,
+  });
+}
+
+/**
+ * Retrieves a paginated list of payout records belonging to an organizer.
+ *
+ * @param {string} organizerId
+ * @param {object} [params]
+ * @param {string} [params.status]
+ * @param {string} [params.from]
+ * @param {string} [params.to]
+ * @param {number} [params.page=1]
+ * @param {number} [params.limit=20]
+ * @param {import('@prisma/client').PrismaClient|import('@prisma/client').Prisma.TransactionClient} [db=prisma]
+ * @returns {Promise<{ payouts: Array<object>, total: number, page: number, limit: number }>}
+ */
+export async function listOrganizerPayouts(
+  organizerId,
+  { status, from, to, page = 1, limit = 20 } = {},
+  db = prisma
+) {
+  const where = { organizerId };
+
+  if (status) {
+    where.status = status;
+  }
+
+  if (from || to) {
+    where.createdAt = {};
+    if (from) where.createdAt.gte = new Date(from);
+    if (to) where.createdAt.lte = new Date(to);
+  }
+
+  const offset = (page - 1) * limit;
+
+  const [total, payouts] = await Promise.all([
+    db.payout.count({ where }),
+    db.payout.findMany({
+      where,
+      take: limit,
+      skip: offset,
+      orderBy: { createdAt: 'desc' },
+      select: PAYOUT_PROJECTION,
+    }),
+  ]);
+
+  return { payouts, total, page, limit };
+}
+
+/**
+ * Updates status and metadata on an existing payout record.
+ *
+ * @param {string} id Payout UUID
+ * @param {object} data Fields to update
+ * @param {import('@prisma/client').PrismaClient|import('@prisma/client').Prisma.TransactionClient} [db=prisma]
+ * @returns {Promise<object>}
+ */
+export async function updatePayout(id, data, db = prisma) {
+  return db.payout.update({
+    where: { id },
+    data,
+    select: PAYOUT_PROJECTION,
+  });
+}
+
 export default {
   findByUserId,
   findById,
@@ -675,4 +884,10 @@ export default {
   getEventAttendees,
   streamEventAttendeesBatch,
   getEventAnalyticsData,
+  getOrganizerPayoutBalance,
+  lockOrganizerForPayout,
+  createPayout,
+  findPayoutById,
+  listOrganizerPayouts,
+  updatePayout,
 };

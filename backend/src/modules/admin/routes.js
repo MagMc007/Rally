@@ -11,6 +11,9 @@ import {
   updatePlatformFeeSchema,
   listAuditLogsQuerySchema,
   uuidParamSchema,
+  listAdminPayoutsQuerySchema,
+  adminPayoutIdParamSchema,
+  updatePlatformSettingsSchema,
 } from './validation.js';
 import {
   listRefundsSchema,
@@ -103,6 +106,27 @@ adminRouter.get(
   '/audit-logs/:id',
   validate({ params: uuidParamSchema }),
   adminController.getAuditLogById
+);
+
+// 13. Platform Payouts Surveillance
+adminRouter.get(
+  '/payouts',
+  validate({ query: listAdminPayoutsQuerySchema }),
+  adminController.listPayouts
+);
+
+// 14. Platform Payout Inspection
+adminRouter.get(
+  '/payouts/:id',
+  validate({ params: adminPayoutIdParamSchema }),
+  adminController.getPayoutDetail
+);
+
+// 15. Update Platform Configuration Settings (e.g. minimum withdrawal)
+adminRouter.patch(
+  '/platform-settings',
+  validate({ body: updatePlatformSettingsSchema }),
+  adminController.updatePlatformSettings
 );
 
 export default adminRouter;

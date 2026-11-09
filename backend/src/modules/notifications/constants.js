@@ -9,6 +9,7 @@ export const NOTIFICATION_TEMPLATES = Object.freeze({
   WAITLIST_AVAILABLE: 'waitlist_available',
   EVENT_REMINDER: 'event_reminder',
   EVENT_CANCELLED: 'event_cancelled',
+  ORGANIZER_PAYOUT: 'organizer_payout',
 });
 
 export const NOTIFICATION_TYPES = Object.freeze({
@@ -22,6 +23,7 @@ export const NOTIFICATION_TYPES = Object.freeze({
   WAITLIST_AVAILABLE: 'WAITLIST_AVAILABLE',
   EVENT_REMINDER: 'EVENT_REMINDER',
   EVENT_CANCELLED: 'EVENT_CANCELLED',
+  ORGANIZER_PAYOUT: 'ORGANIZER_PAYOUT',
 });
 
 export const NOTIFICATION_STATUS = Object.freeze({

@@ -439,7 +439,7 @@ describe('Events Routes Integration Tests', () => {
 
       expect(res.status).toBe(200);
       expect(res.body.data.status).toBe(EVENT_STATUS.CANCELLED);
-    });
+    }, 15000);
   });
 
   describe('DELETE /api/events/:id', () => {

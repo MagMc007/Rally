@@ -79,6 +79,55 @@ export const listAuditLogsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100, 'Limit cannot exceed 100').default(20),
 });
 
+/**
+ * Query schema for platform-wide payouts surveillance.
+ */
+export const listAdminPayoutsQuerySchema = z
+  .object({
+    status: z
+      .enum(['PENDING', 'PROCESSING', 'COMPLETED', 'FAILED'], {
+        errorMap: () => ({ message: 'Status must be one of: PENDING, PROCESSING, COMPLETED, FAILED' }),
+      })
+      .optional(),
+    organizerId: z.string().uuid('organizerId must be a valid UUID').optional(),
+    search: z.string().trim().max(100).optional(),
+    startDate: z.string().datetime({ message: 'startDate must be a valid ISO 8601 date-time string' }).optional(),
+    endDate: z.string().datetime({ message: 'endDate must be a valid ISO 8601 date-time string' }).optional(),
+    page: z.coerce.number().int().min(1, 'Page must be greater than or equal to 1').default(1),
+    limit: z.coerce.number().int().min(1).max(100, 'Limit cannot exceed 100').default(20),
+  })
+  .refine(
+    (data) => {
+      if (data.startDate && data.endDate) {
+        return new Date(data.endDate) >= new Date(data.startDate);
+      }
+      return true;
+    },
+    {
+      message: 'endDate must be on or after startDate',
+      path: ['endDate'],
+    }
+  );
+
+/**
+ * Validates route parameters identifying a platform payout.
+ */
+export const adminPayoutIdParamSchema = z.object({
+  id: z
+    .string({ required_error: 'Payout identifier is required' })
+    .trim()
+    .min(1, 'Payout identifier cannot be empty'),
+});
+
+/**
+ * Payload validation schema for updating platform configuration settings such as minimum withdrawal.
+ */
+export const updatePlatformSettingsSchema = z.object({
+  minPayoutAmount: z.coerce
+    .number({ required_error: 'minPayoutAmount is required' })
+    .min(0, 'Minimum payout amount must be greater than or equal to 0'),
+});
+
 export default {
   uuidParamSchema,
   transactionParamSchema,
@@ -87,5 +136,8 @@ export default {
   settlementDetailQuerySchema,
   updatePlatformFeeSchema,
   listAuditLogsQuerySchema,
+  listAdminPayoutsQuerySchema,
+  adminPayoutIdParamSchema,
+  updatePlatformSettingsSchema,
 };
 

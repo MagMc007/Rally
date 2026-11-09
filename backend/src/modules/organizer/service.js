@@ -1,14 +1,17 @@
+import crypto from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { env } from '../../config/env.js';
 import { withTransaction } from '../../database/client.js';
-import { NotFoundError, ConflictError, ForbiddenError } from '../../utils/errors.js';
+import { AppError, NotFoundError, ConflictError, ForbiddenError } from '../../utils/errors.js';
+import { logger } from '../../utils/logger.js';
 import { getPagination, buildPaginationMeta } from '../../utils/pagination.js';
-import { VERIFICATION_STATUS } from './constants.js';
+import { VERIFICATION_STATUS, PAYOUT_STATUS } from './constants.js';
 import * as organizerRepository from './repository.js';
 import * as usersRepository from '../users/repository.js';
 import * as auditService from '../audit/service.js';
 import { AUDIT_ACTIONS, AUDIT_ENTITIES } from '../audit/constants.js';
 import { notify } from '../notifications/service.js';
+import * as chapaClient from '../../integrations/chapa/client.js';
 
 /**
  * Maps an organizer verification database record to an external response object.
@@ -737,6 +740,550 @@ export async function getEventAnalytics(eventId, callerUser, queryParams = {}) {
   };
 }
 
+/**
+ * Maps a payout record to an external API projection.
+ *
+ * @param {object} payout
+ * @returns {object|null}
+ */
+export function formatPayoutResponse(payout) {
+  if (!payout) return null;
+  return {
+    id: payout.id,
+    organizerId: payout.organizerId,
+    amount: formatDecimal(payout.amount),
+    status: payout.status,
+    bankCode: payout.bankCode || null,
+    bankName: payout.bankName,
+    accountNumber: payout.accountNumber,
+    accountName: payout.accountName,
+    payoutReference: payout.payoutReference,
+    gatewayReference: payout.gatewayReference || null,
+    failureReason: payout.failureReason || null,
+    processedAt: payout.processedAt || null,
+    createdAt: payout.createdAt,
+    updatedAt: payout.updatedAt,
+    organizer: payout.organizer
+      ? {
+          id: payout.organizer.id,
+          name: payout.organizer.name,
+          username: payout.organizer.username,
+          email: payout.organizer.email || payout.organizer.organizerVerification?.applicantEmail || null,
+          businessName: payout.organizer.organizerVerification?.businessName || null,
+        }
+      : undefined,
+  };
+}
+
+/**
+ * Retrieves the live available withdrawal capacity and minimum limits for an organizer.
+ *
+ * @param {string} organizerId Organizer user UUID
+ * @returns {Promise<object>} Balance metrics
+ */
+export async function getPayoutBalance(organizerId) {
+  const balanceInfo = await organizerRepository.getOrganizerPayoutBalance(organizerId);
+
+  return {
+    completedNetSales: formatDecimal(balanceInfo.completedNetSales),
+    refundsDeducted: formatDecimal(balanceInfo.refundsDeducted),
+    totalPayoutsDeducted: formatDecimal(balanceInfo.totalPayoutsDeducted),
+    availableBalance: formatDecimal(balanceInfo.availableBalance),
+    minPayoutAmount: formatDecimal(balanceInfo.minPayoutAmount),
+    activePayoutsCount: balanceInfo.activePayoutsCount,
+    canWithdraw:
+      balanceInfo.availableBalance.gte(balanceInfo.minPayoutAmount) &&
+      balanceInfo.availableBalance.gt(0),
+  };
+}
+
+/**
+ * Executes self-service payout ordering using a 3-phase execution model.
+ *
+ * @param {string} organizerId Organizer user UUID
+ * @param {object} data Validated payout submission data
+ * @param {object} [context] Request telemetry
+ * @param {string} [context.ipAddress]
+ * @param {string} [context.userAgent]
+ * @returns {Promise<object>} Created or updated payout projection
+ */
+export async function orderPayout(organizerId, data, { ipAddress } = {}) {
+  // Phase 1: Transactional balance check and reservation
+  const reservation = await withTransaction(async (tx) => {
+    // Acquire exclusive row lock to serialize concurrent withdrawals
+    await organizerRepository.lockOrganizerForPayout(organizerId, tx);
+
+    const balanceInfo = await organizerRepository.getOrganizerPayoutBalance(organizerId, tx);
+    const amountDecimal = new Prisma.Decimal(data.amount);
+
+    if (amountDecimal.lt(balanceInfo.minPayoutAmount)) {
+      throw new AppError(
+        400,
+        'MINIMUM_WITHDRAWAL_REQUIRED',
+        `Withdrawal amount must be at least ETB ${formatDecimal(balanceInfo.minPayoutAmount)}`
+      );
+    }
+
+    if (amountDecimal.gt(balanceInfo.availableBalance)) {
+      throw new ConflictError(
+        `Insufficient available payout balance. Available: ETB ${formatDecimal(balanceInfo.availableBalance)}, requested: ETB ${formatDecimal(amountDecimal)}`,
+        'INSUFFICIENT_FUNDS'
+      );
+    }
+
+    // Generate unique internal payout reference
+    const timestampStr = new Date().toISOString().replace(/\D/g, '').slice(0, 8);
+    const randomHex = crypto.randomBytes(3).toString('hex').toUpperCase();
+    const payoutReference = `PO-${timestampStr}-${randomHex}`;
+
+    // Create payout record with PROCESSING status to reserve funds immediately
+    const payout = await organizerRepository.createPayout(
+      {
+        organizerId,
+        amount: amountDecimal,
+        status: PAYOUT_STATUS.PROCESSING,
+        bankCode: data.bankCode || data.bankSlug || null,
+        bankName: data.bankName,
+        accountNumber: data.accountNumber,
+        accountName: data.accountName,
+        payoutReference,
+      },
+      tx
+    );
+
+    await auditService.record(
+      {
+        userId: organizerId,
+        action: AUDIT_ACTIONS.ORGANIZER_PAYOUT_ORDERED,
+        entityType: AUDIT_ENTITIES.PAYOUT,
+        entityId: payout.id,
+        metadata: {
+          amount: formatDecimal(payout.amount),
+          payoutReference: payout.payoutReference,
+          bankName: payout.bankName,
+          accountNumber: payout.accountNumber,
+        },
+        ipAddress,
+      },
+      tx
+    );
+
+    return payout;
+  });
+
+  // Fetch organizer contact details for email notification
+  const organizer = await usersRepository.findById(organizerId);
+  const organizerEmail = organizer?.email || organizer?.organizerVerification?.applicantEmail;
+  const organizerName = organizer?.name || organizer?.username || 'Organizer';
+
+  // Phase 2: Gateway transfer dispatch (outside DB transaction)
+  let gatewayResult;
+  try {
+    gatewayResult = await chapaClient.transferToBank({
+      amount: formatDecimal(reservation.amount),
+      currency: 'ETB',
+      accountName: reservation.accountName,
+      accountNumber: reservation.accountNumber,
+      bankCode: reservation.bankCode,
+      bankSlug: data.bankSlug || reservation.bankCode,
+      bankName: reservation.bankName,
+      reference: reservation.payoutReference,
+      reason: 'Organizer settlement payout disbursement',
+      meta: {
+        organizerId: reservation.organizerId,
+        payoutId: reservation.id,
+      },
+    });
+  } catch (error) {
+    logger.warn(
+      { error: error.message, payoutReference: reservation.payoutReference },
+      'Payment gateway transfer dispatch rejected or failed'
+    );
+    gatewayResult = {
+      status: 'failed',
+      failureReason: error.message || 'Payment gateway connection error',
+      gatewayReference: null,
+    };
+  }
+
+  // Phase 3: Finalize payout outcome and notify
+  if (gatewayResult.status === 'success') {
+    const completed = await organizerRepository.updatePayout(reservation.id, {
+      status: PAYOUT_STATUS.COMPLETED,
+      gatewayReference: gatewayResult.gatewayReference || null,
+      processedAt: new Date(),
+    });
+
+    await auditService.record({
+      userId: organizerId,
+      action: AUDIT_ACTIONS.ORGANIZER_PAYOUT_COMPLETED,
+      entityType: AUDIT_ENTITIES.PAYOUT,
+      entityId: completed.id,
+      metadata: {
+        amount: formatDecimal(completed.amount),
+        payoutReference: completed.payoutReference,
+        gatewayReference: completed.gatewayReference,
+      },
+      ipAddress,
+    });
+
+    if (organizerEmail) {
+      notify
+        .organizerPayout({
+          to: organizerEmail,
+          userId: organizerId,
+          payoutId: completed.id,
+          organizerName,
+          amount: formatDecimal(completed.amount),
+          currency: 'ETB',
+          payoutReference: completed.payoutReference,
+          status: PAYOUT_STATUS.COMPLETED,
+          bankName: completed.bankName,
+          accountNumber: completed.accountNumber,
+          accountName: completed.accountName,
+          processedAt: completed.processedAt,
+        })
+        .catch((err) => logger.warn({ err }, 'Failed to enqueue completed payout notification'));
+    }
+
+    return formatPayoutResponse(completed);
+  }
+
+  if (gatewayResult.status === 'failed') {
+    const failed = await organizerRepository.updatePayout(reservation.id, {
+      status: PAYOUT_STATUS.FAILED,
+      failureReason: gatewayResult.failureReason || 'Disbursement rejected by payment gateway',
+    });
+
+    await auditService.record({
+      userId: organizerId,
+      action: AUDIT_ACTIONS.ORGANIZER_PAYOUT_FAILED,
+      entityType: AUDIT_ENTITIES.PAYOUT,
+      entityId: failed.id,
+      metadata: {
+        amount: formatDecimal(failed.amount),
+        payoutReference: failed.payoutReference,
+        failureReason: failed.failureReason,
+      },
+      ipAddress,
+    });
+
+    if (organizerEmail) {
+      notify
+        .organizerPayout({
+          to: organizerEmail,
+          userId: organizerId,
+          payoutId: failed.id,
+          organizerName,
+          amount: formatDecimal(failed.amount),
+          currency: 'ETB',
+          payoutReference: failed.payoutReference,
+          status: PAYOUT_STATUS.FAILED,
+          bankName: failed.bankName,
+          accountNumber: failed.accountNumber,
+          accountName: failed.accountName,
+          failureReason: failed.failureReason,
+        })
+        .catch((err) => logger.warn({ err }, 'Failed to enqueue failed payout notification'));
+    }
+
+    return formatPayoutResponse(failed);
+  }
+
+  // Gateway status is asynchronous (pending/processing)
+  if (organizerEmail) {
+    notify
+      .organizerPayout({
+        to: organizerEmail,
+        userId: organizerId,
+        payoutId: reservation.id,
+        organizerName,
+        amount: formatDecimal(reservation.amount),
+        currency: 'ETB',
+        payoutReference: reservation.payoutReference,
+        status: PAYOUT_STATUS.PROCESSING,
+        bankName: reservation.bankName,
+        accountNumber: reservation.accountNumber,
+        accountName: reservation.accountName,
+      })
+      .catch((err) => logger.warn({ err }, 'Failed to enqueue processing payout notification'));
+  }
+
+  return formatPayoutResponse(reservation);
+}
+
+/**
+ * Directly queries the payment gateway to re-verify status of a pending or processing payout.
+ *
+ * @param {string} payoutIdOrRef Payout UUID or reference
+ * @returns {Promise<object>} Updated payout projection
+ */
+export async function verifyPayoutStatus(payoutIdOrRef) {
+  const payout = await organizerRepository.findPayoutById(payoutIdOrRef);
+  if (!payout) {
+    throw new NotFoundError('Payout record not found');
+  }
+
+  if (payout.status === PAYOUT_STATUS.COMPLETED || payout.status === PAYOUT_STATUS.FAILED) {
+    return formatPayoutResponse(payout);
+  }
+
+  const verified = await chapaClient.verifyTransfer(payout.payoutReference);
+
+  const organizer = await usersRepository.findById(payout.organizerId);
+  const organizerEmail = organizer?.email || organizer?.organizerVerification?.applicantEmail;
+  const organizerName = organizer?.name || organizer?.username || 'Organizer';
+
+  if (verified.status === 'success') {
+    const updated = await organizerRepository.updatePayout(payout.id, {
+      status: PAYOUT_STATUS.COMPLETED,
+      gatewayReference: verified.gatewayReference || payout.gatewayReference,
+      processedAt: new Date(),
+    });
+
+    await auditService.record({
+      userId: null,
+      action: AUDIT_ACTIONS.ORGANIZER_PAYOUT_COMPLETED,
+      entityType: AUDIT_ENTITIES.PAYOUT,
+      entityId: updated.id,
+      metadata: {
+        amount: formatDecimal(updated.amount),
+        payoutReference: updated.payoutReference,
+        gatewayReference: updated.gatewayReference,
+        trigger: 'VERIFY_CHECK',
+      },
+    });
+
+    if (organizerEmail) {
+      notify
+        .organizerPayout({
+          to: organizerEmail,
+          userId: organizer.id,
+          payoutId: updated.id,
+          organizerName,
+          amount: formatDecimal(updated.amount),
+          currency: 'ETB',
+          payoutReference: updated.payoutReference,
+          status: PAYOUT_STATUS.COMPLETED,
+          bankName: updated.bankName,
+          accountNumber: updated.accountNumber,
+          accountName: updated.accountName,
+          processedAt: updated.processedAt,
+        })
+        .catch((err) => logger.warn({ err }, 'Failed to enqueue payout verified notification'));
+    }
+
+    return formatPayoutResponse(updated);
+  }
+
+  if (verified.status === 'failed' || verified.status === 'reversed') {
+    const updated = await organizerRepository.updatePayout(payout.id, {
+      status: PAYOUT_STATUS.FAILED,
+      gatewayReference: verified.gatewayReference || payout.gatewayReference,
+      failureReason: verified.raw?.message || 'Transfer rejected by gateway',
+    });
+
+    await auditService.record({
+      userId: null,
+      action: AUDIT_ACTIONS.ORGANIZER_PAYOUT_FAILED,
+      entityType: AUDIT_ENTITIES.PAYOUT,
+      entityId: updated.id,
+      metadata: {
+        amount: formatDecimal(updated.amount),
+        payoutReference: updated.payoutReference,
+        failureReason: updated.failureReason,
+        trigger: 'VERIFY_CHECK',
+      },
+    });
+
+    if (organizerEmail) {
+      notify
+        .organizerPayout({
+          to: organizerEmail,
+          userId: organizer.id,
+          payoutId: updated.id,
+          organizerName,
+          amount: formatDecimal(updated.amount),
+          currency: 'ETB',
+          payoutReference: updated.payoutReference,
+          status: PAYOUT_STATUS.FAILED,
+          bankName: updated.bankName,
+          accountNumber: updated.accountNumber,
+          accountName: updated.accountName,
+          failureReason: updated.failureReason,
+        })
+        .catch((err) => logger.warn({ err }, 'Failed to enqueue payout failure notification'));
+    }
+
+    return formatPayoutResponse(updated);
+  }
+
+  return formatPayoutResponse(payout);
+}
+
+/**
+ * Idempotently processes a payout webhook notification dispatched by the gateway.
+ *
+ * @param {object} payload Parsed webhook body
+ * @returns {Promise<{ status: string, alreadyFinalized?: boolean, payout: object }>}
+ */
+export async function processPayoutWebhook(payload) {
+  const reference = payload?.reference || payload?.tx_ref || payload?.payoutReference;
+  if (!reference) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Webhook payload missing payout reference');
+  }
+
+  const payout = await organizerRepository.findPayoutById(reference);
+  if (!payout) {
+    throw new NotFoundError('Payout record not found');
+  }
+
+  if (payout.status === PAYOUT_STATUS.COMPLETED || payout.status === PAYOUT_STATUS.FAILED) {
+    return {
+      status: payout.status,
+      alreadyFinalized: true,
+      payout: formatPayoutResponse(payout),
+    };
+  }
+
+  // Server-to-server verification check
+  const verified = await chapaClient.verifyTransfer(reference);
+
+  const organizer = await usersRepository.findById(payout.organizerId);
+  const organizerEmail = organizer?.email || organizer?.organizerVerification?.applicantEmail;
+  const organizerName = organizer?.name || organizer?.username || 'Organizer';
+
+  if (verified.status === 'success') {
+    const updated = await organizerRepository.updatePayout(payout.id, {
+      status: PAYOUT_STATUS.COMPLETED,
+      gatewayReference: verified.gatewayReference || payout.gatewayReference,
+      processedAt: new Date(),
+    });
+
+    await auditService.record({
+      userId: null,
+      action: AUDIT_ACTIONS.ORGANIZER_PAYOUT_COMPLETED,
+      entityType: AUDIT_ENTITIES.PAYOUT,
+      entityId: updated.id,
+      metadata: {
+        amount: formatDecimal(updated.amount),
+        payoutReference: updated.payoutReference,
+        gatewayReference: updated.gatewayReference,
+        trigger: 'WEBHOOK',
+      },
+    });
+
+    if (organizerEmail) {
+      notify
+        .organizerPayout({
+          to: organizerEmail,
+          userId: organizer.id,
+          payoutId: updated.id,
+          organizerName,
+          amount: formatDecimal(updated.amount),
+          currency: 'ETB',
+          payoutReference: updated.payoutReference,
+          status: PAYOUT_STATUS.COMPLETED,
+          bankName: updated.bankName,
+          accountNumber: updated.accountNumber,
+          accountName: updated.accountName,
+          processedAt: updated.processedAt,
+        })
+        .catch((err) => logger.warn({ err }, 'Failed to enqueue webhook payout completed email'));
+    }
+
+    return { status: PAYOUT_STATUS.COMPLETED, payout: formatPayoutResponse(updated) };
+  }
+
+  if (verified.status === 'failed' || verified.status === 'reversed') {
+    const updated = await organizerRepository.updatePayout(payout.id, {
+      status: PAYOUT_STATUS.FAILED,
+      gatewayReference: verified.gatewayReference || payout.gatewayReference,
+      failureReason: payload?.reason || verified.raw?.message || 'Transfer failed at destination bank',
+    });
+
+    await auditService.record({
+      userId: null,
+      action: AUDIT_ACTIONS.ORGANIZER_PAYOUT_FAILED,
+      entityType: AUDIT_ENTITIES.PAYOUT,
+      entityId: updated.id,
+      metadata: {
+        amount: formatDecimal(updated.amount),
+        payoutReference: updated.payoutReference,
+        failureReason: updated.failureReason,
+        trigger: 'WEBHOOK',
+      },
+    });
+
+    if (organizerEmail) {
+      notify
+        .organizerPayout({
+          to: organizerEmail,
+          userId: organizer.id,
+          payoutId: updated.id,
+          organizerName,
+          amount: formatDecimal(updated.amount),
+          currency: 'ETB',
+          payoutReference: updated.payoutReference,
+          status: PAYOUT_STATUS.FAILED,
+          bankName: updated.bankName,
+          accountNumber: updated.accountNumber,
+          accountName: updated.accountName,
+          failureReason: updated.failureReason,
+        })
+        .catch((err) => logger.warn({ err }, 'Failed to enqueue webhook payout failed email'));
+    }
+
+    return { status: PAYOUT_STATUS.FAILED, payout: formatPayoutResponse(updated) };
+  }
+
+  return { status: payout.status, payout: formatPayoutResponse(payout) };
+}
+
+/**
+ * Retrieves a paginated list of payouts initiated by an organizer.
+ *
+ * @param {string} organizerId
+ * @param {object} [query]
+ * @returns {Promise<{ payouts: Array<object>, meta: object }>}
+ */
+export async function listOrganizerPayouts(organizerId, query = {}) {
+  const { limit, offset, page } = getPagination(query.page, query.limit);
+
+  const result = await organizerRepository.listOrganizerPayouts(organizerId, {
+    status: query.status,
+    from: query.from,
+    to: query.to,
+    page,
+    limit,
+  });
+
+  const payouts = result.payouts.map(formatPayoutResponse);
+  const meta = buildPaginationMeta(result.total, page, limit);
+
+  return { payouts, meta };
+}
+
+/**
+ * Retrieves detailed entity projection for an organizer payout, enforcing ownership.
+ *
+ * @param {string} organizerId Requesting organizer UUID
+ * @param {string} payoutIdOrRef Payout UUID or unique payout reference
+ * @returns {Promise<object>}
+ */
+export async function getOrganizerPayoutDetail(organizerId, payoutIdOrRef) {
+  const payout = await organizerRepository.findPayoutById(payoutIdOrRef);
+  if (!payout) {
+    throw new NotFoundError('Payout record not found');
+  }
+
+  if (payout.organizerId !== organizerId) {
+    throw new ForbiddenError('You do not have permission to view this payout');
+  }
+
+  return formatPayoutResponse(payout);
+}
+
 export default {
   apply,
   getOwnApplication,
@@ -751,4 +1298,11 @@ export default {
   getEventAttendees,
   streamAttendeesCsv,
   getEventAnalytics,
+  formatPayoutResponse,
+  getPayoutBalance,
+  orderPayout,
+  verifyPayoutStatus,
+  processPayoutWebhook,
+  listOrganizerPayouts,
+  getOrganizerPayoutDetail,
 };
