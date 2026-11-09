@@ -323,10 +323,98 @@ export async function refundPayment({ txRef, amount, reason }, timeoutMs = DEFAU
   return response?.data || response;
 }
 
+/**
+ * Initiates a bank disbursement / transfer via Chapa.
+ *
+ * @param {object} params
+ * @param {string|number} params.amount Amount in ETB
+ * @param {string} [params.currency='ETB']
+ * @param {string} params.accountName Recipient account name
+ * @param {string} params.accountNumber Recipient account number
+ * @param {string} [params.bankCode] Bank identification code
+ * @param {string} params.reference Unique transfer reference
+ * @param {number} [timeoutMs] Optional custom timeout in milliseconds
+ * @returns {Promise<{ status: string, reference: string, gatewayReference: string|null, raw: object }>}
+ */
+export async function transferToBank(
+  { amount, currency = 'ETB', accountName, accountNumber, bankCode, reference },
+  timeoutMs = DEFAULT_CHAPA_TIMEOUT_MS
+) {
+  if (!amount || Number(amount) <= 0) {
+    throw new ChapaApiError(400, 'INVALID_TRANSFER_AMOUNT', 'Transfer amount must be greater than zero');
+  }
+  if (!accountName || !accountNumber) {
+    throw new ChapaApiError(400, 'MISSING_ACCOUNT_DETAILS', 'Account name and account number are required');
+  }
+  if (!reference) {
+    throw new ChapaApiError(400, 'MISSING_TRANSFER_REF', 'Transfer reference is required');
+  }
+
+  const payload = {
+    account_name: accountName,
+    account_number: accountNumber,
+    amount: String(amount),
+    currency,
+    reference,
+    ...(bankCode ? { bank_code: bankCode } : {}),
+  };
+
+  const response = await executeChapaRequest(
+    '/transfers',
+    {
+      method: 'POST',
+      headers: {
+        'Idempotency-Key': reference,
+      },
+      body: JSON.stringify(payload),
+    },
+    timeoutMs
+  );
+
+  const data = response?.data || response;
+  return {
+    status: (data?.status || response?.status || 'success').toLowerCase(),
+    reference: data?.reference || reference,
+    gatewayReference: data?.chapa_reference || data?.id || null,
+    raw: data,
+  };
+}
+
+/**
+ * Queries the transfer status directly from Chapa.
+ *
+ * @param {string} reference Internal payout / transfer reference
+ * @param {number} [timeoutMs] Optional custom timeout in milliseconds
+ * @returns {Promise<{ status: string, reference: string, gatewayReference: string|null, raw: object }>}
+ */
+export async function verifyTransfer(reference, timeoutMs = DEFAULT_CHAPA_TIMEOUT_MS) {
+  if (!reference) {
+    throw new ChapaApiError(400, 'MISSING_TRANSFER_REF', 'Transfer reference is required for verification');
+  }
+
+  const response = await executeChapaRequest(
+    `/transfers/verify/${encodeURIComponent(reference)}`,
+    {
+      method: 'GET',
+    },
+    timeoutMs
+  );
+
+  const data = response?.data || {};
+  return {
+    status: (data.status || response?.status || 'unknown').toLowerCase(),
+    reference: data.reference || reference,
+    gatewayReference: data.chapa_reference || data.id || null,
+    raw: data,
+  };
+}
+
 export default {
   initializePayment,
   verifyPayment,
   refundPayment,
+  transferToBank,
+  verifyTransfer,
   setFetchOverride,
   sanitizeChapaError,
   ChapaApiError,

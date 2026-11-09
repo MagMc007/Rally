@@ -43,6 +43,7 @@ export const AUDIT_ACTIONS = Object.freeze({
 
   // Platform governance domain
   PLATFORM_FEE_CHANGED: 'PLATFORM_FEE_CHANGED',
+  PLATFORM_SETTINGS_UPDATED: 'PLATFORM_SETTINGS_UPDATED',
 
   // Payout & settlement disbursement domain
   ORGANIZER_PAYOUT_ORDERED: 'ORGANIZER_PAYOUT_ORDERED',

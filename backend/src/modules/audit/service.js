@@ -97,8 +97,11 @@ export async function listLogs(filters, db) {
   return auditRepository.list(filters, db);
 }
 
+export const record = log;
+
 export const audit = {
   log,
+  record: log,
   getById,
   listLogs,
 };
