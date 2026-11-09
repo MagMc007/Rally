@@ -8,6 +8,9 @@ import {
   listApplicationsQuerySchema,
   applicationIdParamSchema,
   rejectSchema,
+  orderPayoutSchema,
+  listPayoutsQuerySchema,
+  payoutIdParamSchema,
 } from './validation.js';
 
 export const organizerRouter = Router();
@@ -69,6 +72,56 @@ organizerRouter.get(
   requireAuth,
   requireRole('ORGANIZER'),
   organizerController.getDashboard
+);
+
+// 8. Public / Gateway Payout Webhook Callback (Cryptographically verified via HMAC signature)
+organizerRouter.post(
+  '/payouts/webhook',
+  organizerController.handlePayoutWebhook
+);
+
+// 9. Retrieve live organizer payout balance and withdrawal availability
+organizerRouter.get(
+  '/payouts/balance',
+  requireAuth,
+  requireRole('ORGANIZER'),
+  organizerController.getPayoutBalance
+);
+
+// 10. Order a self-service payout disbursement
+organizerRouter.post(
+  '/payouts',
+  requireAuth,
+  requireRole('ORGANIZER'),
+  validate({ body: orderPayoutSchema }),
+  organizerController.orderPayout
+);
+
+// 11. List organizer payouts with status and date filtering
+organizerRouter.get(
+  '/payouts',
+  requireAuth,
+  requireRole('ORGANIZER'),
+  validate({ query: listPayoutsQuerySchema }),
+  organizerController.listPayouts
+);
+
+// 12. View single organizer payout details
+organizerRouter.get(
+  '/payouts/:id',
+  requireAuth,
+  requireRole('ORGANIZER'),
+  validate({ params: payoutIdParamSchema }),
+  organizerController.getPayoutDetail
+);
+
+// 13. Re-verify live gateway transfer status
+organizerRouter.post(
+  '/payouts/:id/verify',
+  requireAuth,
+  requireRole('ORGANIZER'),
+  validate({ params: payoutIdParamSchema }),
+  organizerController.verifyPayout
 );
 
 export default organizerRouter;

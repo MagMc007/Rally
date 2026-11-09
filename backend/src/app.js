@@ -18,6 +18,7 @@ import { ordersRouter } from './modules/orders/routes.js';
 import { paymentsRouter } from './modules/payments/routes.js';
 import { adminRouter } from './modules/admin/routes.js';
 import { handleWebhook } from './modules/payments/controller.js';
+import { handlePayoutWebhook } from './modules/organizer/controller.js';
 import { swaggerSpec, swaggerUi } from './docs/swagger.js';
 
 export const app = express();
@@ -109,6 +110,7 @@ app.use('/api/payments', paymentsRouter);
 app.use('/api/admin', adminRouter);
 // Webhook route alias for external gateway (Chapa configured endpoint)
 app.post('/api/webhooks/chapa', handleWebhook);
+app.post('/api/payouts/webhook', handlePayoutWebhook);
 
 
 // Swagger Documentation

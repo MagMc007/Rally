@@ -228,6 +228,62 @@ export async function getAuditLogById(req, res, next) {
   }
 }
 
+/**
+ * Handles GET /api/admin/payouts
+ * Read-only surveillance query listing all payouts across the platform.
+ */
+export async function listPayouts(req, res, next) {
+  try {
+    const { payouts, meta } = await adminService.listPlatformPayouts(req.query);
+
+    res.status(200).json({
+      success: true,
+      data: payouts,
+      meta,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * Handles GET /api/admin/payouts/:id
+ * Read-only detailed inspection of a platform payout record.
+ */
+export async function getPayoutDetail(req, res, next) {
+  try {
+    const payout = await adminService.getPlatformPayoutDetail(req.params.id);
+
+    res.status(200).json({
+      success: true,
+      data: payout,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * Handles PATCH /api/admin/platform-settings
+ * Updates platform-wide configuration settings such as minimum withdrawal threshold.
+ */
+export async function updatePlatformSettings(req, res, next) {
+  try {
+    const settings = await adminService.updatePlatformSettings(req.body, {
+      actorId: req.user.id,
+      ipAddress: req.ip || req.socket?.remoteAddress,
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'Platform settings updated successfully',
+      data: settings,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
 export default {
   getDashboard,
   listTransactions,
@@ -241,4 +297,7 @@ export default {
   updatePlatformFee,
   listAuditLogs,
   getAuditLogById,
+  listPayouts,
+  getPayoutDetail,
+  updatePlatformSettings,
 };
