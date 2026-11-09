@@ -147,6 +147,8 @@ export async function getPlatformOverview(db = prisma) {
     refundedPayments,
     pendingRefundRequests,
     processedRefunds,
+    completedPayouts,
+    pendingPayoutsCount,
   ] = await Promise.all([
     db.user.count(),
     db.user.groupBy({
@@ -189,6 +191,14 @@ export async function getPlatformOverview(db = prisma) {
       _sum: { amount: true },
       _count: { id: true },
     }),
+    db.payout.aggregate({
+      where: { status: 'COMPLETED' },
+      _sum: { amount: true },
+      _count: { id: true },
+    }),
+    db.payout.count({
+      where: { status: { in: ['PENDING', 'PROCESSING'] } },
+    }),
   ]);
 
   return {
@@ -203,6 +213,8 @@ export async function getPlatformOverview(db = prisma) {
     refundedPayments,
     pendingRefundRequests,
     processedRefunds,
+    completedPayouts,
+    pendingPayoutsCount,
   };
 }
 
@@ -725,6 +737,132 @@ export async function updatePlatformFee({ feePercent, changedBy, reason }, tx) {
   };
 }
 
+/**
+ * Standard relational projection for administrative payout surveillance.
+ */
+const ADMIN_PAYOUT_INCLUDE = {
+  organizer: {
+    select: {
+      id: true,
+      name: true,
+      username: true,
+      role: true,
+      organizerVerification: {
+        select: {
+          businessName: true,
+          applicantEmail: true,
+          phone: true,
+        },
+      },
+    },
+  },
+};
+
+/**
+ * Lists all platform organizer payouts with optional filtering and pagination (Read-Only).
+ *
+ * @param {object} params
+ * @param {string} [params.status]
+ * @param {string} [params.organizerId]
+ * @param {string} [params.from]
+ * @param {string} [params.to]
+ * @param {string} [params.search]
+ * @param {number} [params.page=1]
+ * @param {number} [params.limit=20]
+ * @param {import('@prisma/client').PrismaClient|import('@prisma/client').Prisma.TransactionClient} [db=prisma]
+ * @returns {Promise<{ payouts: Array<object>, total: number, page: number, limit: number }>}
+ */
+export async function listAllPlatformPayouts(
+  { status, organizerId, from, to, search, page = 1, limit = 20 } = {},
+  db = prisma
+) {
+  const where = {};
+
+  if (status) {
+    where.status = status;
+  }
+
+  if (organizerId) {
+    where.organizerId = organizerId;
+  }
+
+  if (from || to) {
+    where.createdAt = {};
+    if (from) where.createdAt.gte = new Date(from);
+    if (to) where.createdAt.lte = new Date(to);
+  }
+
+  if (search) {
+    where.OR = [
+      { payoutReference: { contains: search, mode: 'insensitive' } },
+      { bankName: { contains: search, mode: 'insensitive' } },
+      { accountNumber: { contains: search, mode: 'insensitive' } },
+      { accountName: { contains: search, mode: 'insensitive' } },
+      { organizer: { name: { contains: search, mode: 'insensitive' } } },
+      { organizer: { username: { contains: search, mode: 'insensitive' } } },
+      { organizer: { organizerVerification: { businessName: { contains: search, mode: 'insensitive' } } } },
+    ];
+  }
+
+  const offset = (page - 1) * limit;
+
+  const [total, payouts] = await Promise.all([
+    db.payout.count({ where }),
+    db.payout.findMany({
+      where,
+      take: limit,
+      skip: offset,
+      orderBy: { createdAt: 'desc' },
+      include: ADMIN_PAYOUT_INCLUDE,
+    }),
+  ]);
+
+  return { payouts, total, page, limit };
+}
+
+/**
+ * Retrieves detailed entity projection for a single platform payout by UUID or reference.
+ *
+ * @param {string} id UUID or payoutReference
+ * @param {import('@prisma/client').PrismaClient|import('@prisma/client').Prisma.TransactionClient} [db=prisma]
+ * @returns {Promise<object|null>}
+ */
+export async function findPlatformPayoutById(id, db = prisma) {
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
+  const where = isUuid ? { OR: [{ id }, { payoutReference: id }] } : { payoutReference: id };
+
+  return db.payout.findFirst({
+    where,
+    include: ADMIN_PAYOUT_INCLUDE,
+  });
+}
+
+/**
+ * Updates platform minimum withdrawal amount on the platform settings record.
+ *
+ * @param {import('@prisma/client').Prisma.Decimal|string|number} minPayoutAmount
+ * @param {import('@prisma/client').PrismaClient|import('@prisma/client').Prisma.TransactionClient} [db=prisma]
+ * @returns {Promise<object>}
+ */
+export async function updatePlatformMinPayout(minPayoutAmount, db = prisma) {
+  const decimalMin = new Prisma.Decimal(minPayoutAmount);
+
+  const current = await db.platformSettings.findFirst({
+    orderBy: { createdAt: 'desc' },
+  });
+
+  if (current) {
+    return db.platformSettings.update({
+      where: { id: current.id },
+      data: { minPayoutAmount: decimalMin },
+    });
+  }
+
+  return db.platformSettings.create({
+    data: { minPayoutAmount: decimalMin },
+  });
+}
+
 export const adminRepository = {
   getPlatformOverview,
   listTransactions,
@@ -733,6 +871,9 @@ export const adminRepository = {
   getOrganizerSettlementDetail,
   getPlatformFeeConfig,
   updatePlatformFee,
+  listAllPlatformPayouts,
+  findPlatformPayoutById,
+  updatePlatformMinPayout,
 };
 
 export default adminRepository;

@@ -360,4 +360,171 @@ describe('Organizer Verification Repository', () => {
       expect(result.salesTrend).toHaveLength(1);
     });
   });
+
+  describe('getOrganizerPayoutBalance', () => {
+    it('should calculate available balance by subtracting refunds and active payouts from completed net sales', async () => {
+      const organizerId = '11111111-1111-1111-1111-111111111111';
+      vi.spyOn(prisma, '$queryRaw').mockResolvedValueOnce([
+        { netSales: '10000.00', refundsAmount: '500.00' },
+      ]);
+      vi.spyOn(prisma.payout, 'aggregate').mockResolvedValueOnce({
+        _sum: { amount: '2000.00' },
+        _count: { id: 2 },
+      });
+      vi.spyOn(prisma.platformSettings, 'findFirst').mockResolvedValueOnce({
+        minPayoutAmount: '500.00',
+      });
+
+      const result = await organizerRepository.getOrganizerPayoutBalance(organizerId);
+
+      expect(result.completedNetSales.toString()).toBe('10000');
+      expect(result.refundsDeducted.toString()).toBe('500');
+      expect(result.totalPayoutsDeducted.toString()).toBe('2000');
+      expect(result.availableBalance.toString()).toBe('7500');
+      expect(result.minPayoutAmount.toString()).toBe('500');
+      expect(result.activePayoutsCount).toBe(2);
+    });
+
+    it('should return 0 available balance if payouts exceed sales (never negative)', async () => {
+      const organizerId = '11111111-1111-1111-1111-111111111111';
+      vi.spyOn(prisma, '$queryRaw').mockResolvedValueOnce([
+        { netSales: '1000.00', refundsAmount: '200.00' },
+      ]);
+      vi.spyOn(prisma.payout, 'aggregate').mockResolvedValueOnce({
+        _sum: { amount: '1500.00' },
+        _count: { id: 1 },
+      });
+      vi.spyOn(prisma.platformSettings, 'findFirst').mockResolvedValueOnce(null);
+
+      const result = await organizerRepository.getOrganizerPayoutBalance(organizerId);
+
+      expect(result.availableBalance.toString()).toBe('0');
+      expect(result.minPayoutAmount.toString()).toBe('500');
+    });
+  });
+
+  describe('lockOrganizerForPayout', () => {
+    it('should execute SELECT FOR UPDATE inside the given transaction', async () => {
+      const organizerId = '11111111-1111-1111-1111-111111111111';
+      const mockTx = {
+        $queryRaw: vi.fn().mockResolvedValueOnce([{ id: organizerId }]),
+      };
+
+      const result = await organizerRepository.lockOrganizerForPayout(organizerId, mockTx);
+
+      expect(mockTx.$queryRaw).toHaveBeenCalled();
+      expect(result).toEqual({ id: organizerId });
+    });
+  });
+
+  describe('createPayout', () => {
+    it('should insert a payout record with default PENDING status', async () => {
+      const payoutData = {
+        organizerId: '11111111-1111-1111-1111-111111111111',
+        amount: '1500.00',
+        bankCode: 'cbe',
+        bankName: 'Commercial Bank of Ethiopia',
+        accountNumber: '100012345678',
+        accountName: 'John Doe',
+        payoutReference: 'PO-20261109-123456',
+      };
+
+      vi.spyOn(prisma.payout, 'create').mockResolvedValueOnce({
+        id: 'p-1',
+        status: 'PENDING',
+        ...payoutData,
+      });
+
+      const result = await organizerRepository.createPayout(payoutData);
+
+      expect(prisma.payout.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            organizerId: payoutData.organizerId,
+            amount: payoutData.amount,
+            status: 'PENDING',
+            payoutReference: payoutData.payoutReference,
+          }),
+        })
+      );
+      expect(result.id).toBe('p-1');
+      expect(result.status).toBe('PENDING');
+    });
+  });
+
+  describe('findPayoutById', () => {
+    it('should query payout by UUID or reference', async () => {
+      const payoutId = '11111111-1111-4111-a111-111111111111';
+      vi.spyOn(prisma.payout, 'findFirst').mockResolvedValueOnce({
+        id: payoutId,
+        payoutReference: 'PO-20261109-123456',
+        amount: '500.00',
+      });
+
+      const result = await organizerRepository.findPayoutById(payoutId);
+
+      expect(prisma.payout.findFirst).toHaveBeenCalledWith({
+        where: { OR: [{ id: payoutId }, { payoutReference: payoutId }] },
+        select: expect.any(Object),
+      });
+      expect(result.id).toBe(payoutId);
+    });
+  });
+
+  describe('listOrganizerPayouts', () => {
+    it('should paginate and filter payouts by status and date range', async () => {
+      const organizerId = '11111111-1111-1111-1111-111111111111';
+      vi.spyOn(prisma.payout, 'count').mockResolvedValueOnce(1);
+      vi.spyOn(prisma.payout, 'findMany').mockResolvedValueOnce([
+        { id: 'p-1', status: 'COMPLETED' },
+      ]);
+
+      const result = await organizerRepository.listOrganizerPayouts(organizerId, {
+        status: 'COMPLETED',
+        from: '2026-01-01',
+        to: '2026-12-31',
+        page: 1,
+        limit: 10,
+      });
+
+      expect(prisma.payout.count).toHaveBeenCalledWith({
+        where: expect.objectContaining({
+          organizerId,
+          status: 'COMPLETED',
+          createdAt: {
+            gte: new Date('2026-01-01'),
+            lte: new Date('2026-12-31'),
+          },
+        }),
+      });
+      expect(result.total).toBe(1);
+      expect(result.payouts).toHaveLength(1);
+    });
+  });
+
+  describe('updatePayout', () => {
+    it('should update payout status and gateway reference', async () => {
+      const payoutId = '11111111-1111-1111-1111-111111111111';
+      vi.spyOn(prisma.payout, 'update').mockResolvedValueOnce({
+        id: payoutId,
+        status: 'COMPLETED',
+        gatewayReference: 'CHAPA-TX-999',
+      });
+
+      const result = await organizerRepository.updatePayout(payoutId, {
+        status: 'COMPLETED',
+        gatewayReference: 'CHAPA-TX-999',
+      });
+
+      expect(prisma.payout.update).toHaveBeenCalledWith({
+        where: { id: payoutId },
+        data: {
+          status: 'COMPLETED',
+          gatewayReference: 'CHAPA-TX-999',
+        },
+        select: expect.any(Object),
+      });
+      expect(result.status).toBe('COMPLETED');
+    });
+  });
 });
