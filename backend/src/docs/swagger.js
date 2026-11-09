@@ -6668,6 +6668,7 @@ export const swaggerSpec = {
         properties: {
           amount: { type: 'number', minimum: 0.01, example: 1500.00 },
           bankCode: { type: 'string', example: 'cbe', nullable: true },
+          bankSlug: { type: 'string', example: 'cbe', nullable: true },
           bankName: { type: 'string', example: 'Commercial Bank of Ethiopia' },
           accountNumber: { type: 'string', example: '100012345678' },
           accountName: { type: 'string', example: 'Abebe Bikila' },

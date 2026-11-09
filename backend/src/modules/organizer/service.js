@@ -842,7 +842,7 @@ export async function orderPayout(organizerId, data, { ipAddress } = {}) {
         organizerId,
         amount: amountDecimal,
         status: PAYOUT_STATUS.PROCESSING,
-        bankCode: data.bankCode || null,
+        bankCode: data.bankCode || data.bankSlug || null,
         bankName: data.bankName,
         accountNumber: data.accountNumber,
         accountName: data.accountName,
@@ -885,7 +885,14 @@ export async function orderPayout(organizerId, data, { ipAddress } = {}) {
       accountName: reservation.accountName,
       accountNumber: reservation.accountNumber,
       bankCode: reservation.bankCode,
+      bankSlug: data.bankSlug || reservation.bankCode,
+      bankName: reservation.bankName,
       reference: reservation.payoutReference,
+      reason: 'Organizer settlement payout disbursement',
+      meta: {
+        organizerId: reservation.organizerId,
+        payoutId: reservation.id,
+      },
     });
   } catch (error) {
     logger.warn(

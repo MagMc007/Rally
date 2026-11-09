@@ -29,13 +29,14 @@ describe('Payout Validation Schemas', () => {
       expect(parsed.bankCode).toBe('cbe');
     });
 
-    it('should allow optional bankCode to be omitted or null', () => {
+    it('should allow optional bankCode or bankSlug to be supplied, omitted or null', () => {
       const { bankCode, ...withoutCode } = validPayload;
       const parsedWithout = orderPayoutSchema.parse(withoutCode);
       expect(parsedWithout.bankCode).toBeUndefined();
 
-      const parsedNull = orderPayoutSchema.parse({ ...validPayload, bankCode: null });
+      const parsedNull = orderPayoutSchema.parse({ ...validPayload, bankCode: null, bankSlug: 'telebirr' });
       expect(parsedNull.bankCode).toBeNull();
+      expect(parsedNull.bankSlug).toBe('telebirr');
     });
 
     it('should reject non-positive amounts', () => {

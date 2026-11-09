@@ -138,6 +138,7 @@ describe('Organizer Payouts Domain Service', () => {
         expect.objectContaining({
           amount: '1200.00',
           accountNumber: '100012345678',
+          bankName: 'Commercial Bank of Ethiopia',
           reference: expect.stringMatching(/^PO-/),
         })
       );

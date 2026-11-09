@@ -328,16 +328,31 @@ export async function refundPayment({ txRef, amount, reason }, timeoutMs = DEFAU
  *
  * @param {object} params
  * @param {string|number} params.amount Amount in ETB
- * @param {string} [params.currency='ETB']
- * @param {string} params.accountName Recipient account name
+ * @param {string} [params.currency='ETB'] Currency code
+ * @param {string} params.accountName Recipient account holder name
  * @param {string} params.accountNumber Recipient account number
- * @param {string} [params.bankCode] Bank identification code
+ * @param {string} [params.bankCode] Bank code or slug (e.g. 'cbe', 'telebirr')
+ * @param {string} [params.bankSlug] Bank slug alias
+ * @param {string} [params.bankName] Bank or provider name
  * @param {string} params.reference Unique transfer reference
+ * @param {string} [params.reason] Reason for payout disbursement
+ * @param {object} [params.meta] Additional metadata
  * @param {number} [timeoutMs] Optional custom timeout in milliseconds
  * @returns {Promise<{ status: string, reference: string, gatewayReference: string|null, raw: object }>}
  */
 export async function transferToBank(
-  { amount, currency = 'ETB', accountName, accountNumber, bankCode, reference },
+  {
+    amount,
+    currency = 'ETB',
+    accountName,
+    accountNumber,
+    bankCode,
+    bankSlug,
+    bankName,
+    reference,
+    reason = 'Organizer settlement payout disbursement',
+    meta,
+  },
   timeoutMs = DEFAULT_CHAPA_TIMEOUT_MS
 ) {
   if (!amount || Number(amount) <= 0) {
@@ -350,13 +365,25 @@ export async function transferToBank(
     throw new ChapaApiError(400, 'MISSING_TRANSFER_REF', 'Transfer reference is required');
   }
 
+  const resolvedSlug =
+    bankSlug || bankCode || (bankName ? bankName.toLowerCase().replace(/\s+/g, '-') : 'bank');
+  const resolvedBankName = bankName || bankCode || 'Bank';
+
   const payload = {
-    account_name: accountName,
-    account_number: accountNumber,
-    amount: String(amount),
+    amount: Number(amount),
     currency,
+    merchant_reference: reference,
     reference,
-    ...(bankCode ? { bank_code: bankCode } : {}),
+    account: {
+      account_number: accountNumber,
+      account_name: accountName,
+      bank_slug: resolvedSlug,
+      bank_name: resolvedBankName,
+    },
+    reason,
+    meta: meta || {
+      payoutReference: reference,
+    },
   };
 
   const response = await executeChapaRequest(
@@ -374,7 +401,7 @@ export async function transferToBank(
   const data = response?.data || response;
   return {
     status: (data?.status || response?.status || 'success').toLowerCase(),
-    reference: data?.reference || reference,
+    reference: data?.merchant_reference || data?.reference || reference,
     gatewayReference: data?.chapa_reference || data?.id || null,
     raw: data,
   };

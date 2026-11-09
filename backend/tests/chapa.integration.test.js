@@ -3,6 +3,8 @@ import {
   initializePayment,
   verifyPayment,
   refundPayment,
+  transferToBank,
+  verifyTransfer,
   setFetchOverride,
   sanitizeChapaError,
   ChapaApiError,
@@ -234,6 +236,111 @@ describe('Chapa API Integration Client', () => {
       expect(body.tx_ref).toBe('rally_ref_refund');
       expect(body.amount).toBe('25000');
       expect(body.reason).toBe('Event rescheduled');
+    });
+  });
+
+  describe('transferToBank (Chapa v2 Nested Account Payload)', () => {
+    it('should format outgoing transfer payload with nested account structure and merchant_reference', async () => {
+      const mockFetch = vi.fn().mockResolvedValue({
+        ok: true,
+        headers: new Headers({ 'content-type': 'application/json' }),
+        json: async () => ({
+          message: 'Transfer queued',
+          status: 'success',
+          data: {
+            merchant_reference: 'ref-1791192600',
+            status: 'pending',
+            id: 'CHAPA-TRANSFER-999',
+          },
+        }),
+      });
+
+      setFetchOverride(mockFetch);
+
+      const result = await transferToBank({
+        amount: '1500.00',
+        currency: 'ETB',
+        accountName: 'Abebe Bikila',
+        accountNumber: '100012345678',
+        bankCode: 'cbe',
+        bankName: 'Commercial Bank of Ethiopia',
+        reference: 'ref-1791192600',
+        reason: 'Vendor payout',
+        meta: { batch: 'OCT-01' },
+      });
+
+      expect(result.status).toBe('pending');
+      expect(result.reference).toBe('ref-1791192600');
+      expect(result.gatewayReference).toBe('CHAPA-TRANSFER-999');
+
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      const [calledUrl, calledOptions] = mockFetch.mock.calls[0];
+      expect(calledUrl).toContain('/transfers');
+      expect(calledOptions.method).toBe('POST');
+      expect(calledOptions.headers['Idempotency-Key']).toBe('ref-1791192600');
+
+      const body = JSON.parse(calledOptions.body);
+      expect(body.amount).toBe(1500);
+      expect(body.currency).toBe('ETB');
+      expect(body.merchant_reference).toBe('ref-1791192600');
+      expect(body.reason).toBe('Vendor payout');
+      expect(body.meta).toEqual({ batch: 'OCT-01' });
+
+      // Assert nested account object matches Chapa documentation exactly
+      expect(body.account).toEqual({
+        account_number: '100012345678',
+        account_name: 'Abebe Bikila',
+        bank_slug: 'cbe',
+        bank_name: 'Commercial Bank of Ethiopia',
+      });
+    });
+
+    it('should validate required transfer arguments before network call', async () => {
+      await expect(
+        transferToBank({ amount: 0, accountName: 'Name', accountNumber: '1234', reference: 'ref' })
+      ).rejects.toThrow(ChapaApiError);
+
+      await expect(
+        transferToBank({ amount: 100, accountName: '', accountNumber: '1234', reference: 'ref' })
+      ).rejects.toThrow(ChapaApiError);
+
+      await expect(
+        transferToBank({ amount: 100, accountName: 'Name', accountNumber: '', reference: 'ref' })
+      ).rejects.toThrow(ChapaApiError);
+
+      await expect(
+        transferToBank({ amount: 100, accountName: 'Name', accountNumber: '1234', reference: '' })
+      ).rejects.toThrow(ChapaApiError);
+    });
+  });
+
+  describe('verifyTransfer', () => {
+    it('should query transfer verification endpoint by reference', async () => {
+      const mockFetch = vi.fn().mockResolvedValue({
+        ok: true,
+        headers: new Headers({ 'content-type': 'application/json' }),
+        json: async () => ({
+          message: 'Transfer details',
+          status: 'success',
+          data: {
+            status: 'success',
+            merchant_reference: 'ref-1791192600',
+            chapa_reference: 'TRX-123456',
+          },
+        }),
+      });
+
+      setFetchOverride(mockFetch);
+
+      const result = await verifyTransfer('ref-1791192600');
+
+      expect(result.status).toBe('success');
+      expect(result.reference).toBe('ref-1791192600');
+      expect(result.gatewayReference).toBe('TRX-123456');
+
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      const [calledUrl] = mockFetch.mock.calls[0];
+      expect(calledUrl).toContain('/transfers/verify/ref-1791192600');
     });
   });
 });

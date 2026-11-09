@@ -121,6 +121,12 @@ export const orderPayoutSchema = z.object({
     .max(50, 'Bank code must not exceed 50 characters')
     .optional()
     .nullable(),
+  bankSlug: z
+    .string()
+    .trim()
+    .max(50, 'Bank slug must not exceed 50 characters')
+    .optional()
+    .nullable(),
   bankName: z
     .string({ required_error: 'Bank name is required' })
     .trim()
