@@ -211,6 +211,28 @@ describe('Notification Template Engine & Renderer', () => {
       expect(result.html).toContain('Full refund initiated');
     });
 
+    it('should render organizer_payout template', () => {
+      const result = renderEmail(NOTIFICATION_TEMPLATES.ORGANIZER_PAYOUT, {
+        organizerName: 'Harmonic Sounds',
+        amount: 25000,
+        currency: 'ETB',
+        payoutReference: 'PO-20261109-XYZ',
+        status: 'COMPLETED',
+        bankName: 'Commercial Bank of Ethiopia',
+        accountNumber: '1000123456789',
+        accountName: 'Harmonic Sounds LLC',
+        processedAt: '2026-11-09T12:00:00Z',
+        payoutUrl: 'https://rally.events/organizer/payouts/1',
+      });
+
+      expect(result.subject).toContain('Payout Confirmation: ETB 25000.00 (Ref #PO-20261109-XYZ)');
+      expect(result.html).toContain('Harmonic Sounds');
+      expect(result.html).toContain('25000.00');
+      expect(result.html).toContain('Commercial Bank of Ethiopia');
+      expect(result.html).toContain('1000123456789');
+      expect(result.text).toContain('PO-20261109-XYZ');
+    });
+
     it('should throw an error for unregistered templates', () => {
       expect(() => renderEmail('invalid_template_name', {})).toThrow(
         "Email template 'invalid_template_name' is not registered"

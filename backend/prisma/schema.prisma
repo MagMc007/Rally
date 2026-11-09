@@ -17,21 +17,22 @@ enum UserRole {
 }
 
 model User {
-  id        String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  name      String     @db.VarChar(255)
-  username  String?    @unique @db.VarChar(50)
-  role      UserRole   @default(USER)
-  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamp(6)
-  updatedAt DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
-  auditLogs              AuditLog[]
-  notificationLogs       NotificationLog[]
-  organizerVerification  OrganizerVerification?  @relation("UserVerification")
-  reviewedVerifications  OrganizerVerification[] @relation("AdminReviews")
-  events                 Event[]                 @relation("OrganizerEvents")
-  orders                 Order[]
-  refundsRequested       Refund[]                @relation("RefundRequester")
-  refundsReviewed        Refund[]                @relation("RefundReviewer")
-  feeHistory             PlatformFeeHistory[]    @relation("FeeHistoryChanger")
+  id                    String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                  String                  @db.VarChar(255)
+  username              String?                 @unique @db.VarChar(50)
+  role                  UserRole                @default(USER)
+  createdAt             DateTime                @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt             DateTime                @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  auditLogs             AuditLog[]
+  notificationLogs      NotificationLog[]
+  organizerVerification OrganizerVerification?  @relation("UserVerification")
+  reviewedVerifications OrganizerVerification[] @relation("AdminReviews")
+  events                Event[]                 @relation("OrganizerEvents")
+  orders                Order[]
+  refundsRequested      Refund[]                @relation("RefundRequester")
+  refundsReviewed       Refund[]                @relation("RefundReviewer")
+  feeHistory            PlatformFeeHistory[]    @relation("FeeHistoryChanger")
+  payouts               Payout[]                @relation("OrganizerPayouts")
 
   @@index([role])
   @@map("users")
@@ -113,10 +114,10 @@ model NotificationLog {
 
   user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
 
+  @@unique([userId, entityId, type])
   @@index([userId])
   @@index([entityId, type])
   @@index([status, createdAt])
-  @@unique([userId, entityId, type])
   @@map("notification_logs")
 }
 
@@ -139,28 +140,28 @@ enum ModerationStatus {
 }
 
 model Event {
-  id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizerId      String           @map("organizer_id") @db.Uuid
-  title            String           @db.VarChar(150)
-  description      String?          @db.Text
-  bannerUrl        String?          @map("banner_url") @db.Text
-  category         String           @db.VarChar(100)
-  location         String           @db.VarChar(255)
-  latitude         Decimal?         @db.Decimal(10, 7)
-  longitude        Decimal?         @db.Decimal(10, 7)
-  startAt          DateTime         @map("start_at") @db.Timestamp(6)
-  endAt            DateTime         @map("end_at") @db.Timestamp(6)
-  status           EventStatus      @default(DRAFT)
-  moderationStatus ModerationStatus @default(APPROVED) @map("moderation_status")
-  moderationReason String?          @map("moderation_reason") @db.Text
-  reminderSentAt   DateTime?        @map("reminder_sent_at") @db.Timestamp(6)
+  id               String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizerId      String                   @map("organizer_id") @db.Uuid
+  title            String                   @db.VarChar(150)
+  description      String?                  @db.Text
+  bannerUrl        String?                  @map("banner_url") @db.Text
+  category         String                   @db.VarChar(100)
+  location         String                   @db.VarChar(255)
+  latitude         Decimal?                 @db.Decimal(10, 7)
+  longitude        Decimal?                 @db.Decimal(10, 7)
+  startAt          DateTime                 @map("start_at") @db.Timestamp(6)
+  endAt            DateTime                 @map("end_at") @db.Timestamp(6)
+  status           EventStatus              @default(DRAFT)
+  moderationStatus ModerationStatus         @default(APPROVED) @map("moderation_status")
+  moderationReason String?                  @map("moderation_reason") @db.Text
+  reminderSentAt   DateTime?                @map("reminder_sent_at") @db.Timestamp(6)
   searchVector     Unsupported("tsvector")? @map("search_vector")
-  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamp(6)
-  updatedAt        DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  createdAt        DateTime                 @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt        DateTime                 @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
 
-  organizer        User             @relation("OrganizerEvents", fields: [organizerId], references: [id], onDelete: Cascade)
-  ticketTypes      TicketType[]
-  tickets          Ticket[]
+  organizer   User         @relation("OrganizerEvents", fields: [organizerId], references: [id], onDelete: Cascade)
+  ticketTypes TicketType[]
+  tickets     Ticket[]
 
   @@index([status, startAt])
   @@index([location])
@@ -171,19 +172,19 @@ model Event {
 }
 
 model TicketType {
-  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  eventId       String    @map("event_id") @db.Uuid
-  name          String    @db.VarChar(100)
-  description   String?   @db.Text
-  price         Decimal   @db.Decimal(12, 2)
-  quantity      Int       @db.Integer
-  soldQuantity  Int       @default(0) @map("sold_quantity") @db.Integer
-  purchaseLimit Int?      @map("purchase_limit") @db.Integer
-  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamp(6)
-  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  eventId       String   @map("event_id") @db.Uuid
+  name          String   @db.VarChar(100)
+  description   String?  @db.Text
+  price         Decimal  @db.Decimal(12, 2)
+  quantity      Int      @db.Integer
+  soldQuantity  Int      @default(0) @map("sold_quantity") @db.Integer
+  purchaseLimit Int?     @map("purchase_limit") @db.Integer
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
 
-  event         Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  orders        Order[]
+  event  Event   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  orders Order[]
 
   @@index([eventId])
   @@map("ticket_types")
@@ -209,11 +210,11 @@ model Order {
   createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamp(6)
   updatedAt    DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
 
-  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  ticketType   TicketType  @relation(fields: [ticketTypeId], references: [id], onDelete: Restrict)
-  payments     Payment[]
-  tickets      Ticket[]
-  refunds      Refund[]
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ticketType TicketType @relation(fields: [ticketTypeId], references: [id], onDelete: Restrict)
+  payments   Payment[]
+  tickets    Ticket[]
+  refunds    Refund[]
 
   @@index([userId])
   @@index([ticketTypeId])
@@ -243,8 +244,8 @@ model Payment {
   createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamp(6)
   updatedAt       DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
 
-  order           Order         @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  refunds         Refund[]
+  order   Order    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  refunds Refund[]
 
   @@index([orderId])
   @@index([status, paidAt])
@@ -254,6 +255,7 @@ model Payment {
 model PlatformSettings {
   id                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   platformFeePercent Decimal  @default(5.00) @map("platform_fee_percent") @db.Decimal(5, 2)
+  minPayoutAmount    Decimal  @default(500.00) @map("min_payout_amount") @db.Decimal(12, 2)
   createdAt          DateTime @default(now()) @map("created_at") @db.Timestamp(6)
   updatedAt          DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
 
@@ -268,7 +270,7 @@ model PlatformFeeHistory {
   reason             String?  @db.Text
   createdAt          DateTime @default(now()) @map("created_at") @db.Timestamp(6)
 
-  changer            User?    @relation("FeeHistoryChanger", fields: [changedBy], references: [id], onDelete: SetNull)
+  changer User? @relation("FeeHistoryChanger", fields: [changedBy], references: [id], onDelete: SetNull)
 
   @@index([effectiveFrom(sort: Desc)])
   @@map("platform_fee_history")
@@ -293,8 +295,8 @@ model Ticket {
   createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamp(6)
   updatedAt   DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
 
-  order       Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  event       Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
 
   @@index([orderId])
   @@index([eventId, status])
@@ -326,10 +328,10 @@ model Refund {
   createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamp(6)
   updatedAt       DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
 
-  order           Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  payment         Payment      @relation(fields: [paymentId], references: [id], onDelete: Cascade)
-  requester       User         @relation("RefundRequester", fields: [requestedBy], references: [id], onDelete: Cascade)
-  reviewer        User?        @relation("RefundReviewer", fields: [reviewedBy], references: [id], onDelete: SetNull)
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  payment   Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  requester User    @relation("RefundRequester", fields: [requestedBy], references: [id], onDelete: Cascade)
+  reviewer  User?   @relation("RefundReviewer", fields: [reviewedBy], references: [id], onDelete: SetNull)
 
   @@index([orderId])
   @@index([paymentId])
@@ -338,5 +340,35 @@ model Refund {
   @@map("refunds")
 }
 
+enum PayoutStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
 
+  @@map("payout_status")
+}
 
+model Payout {
+  id               String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizerId      String       @map("organizer_id") @db.Uuid
+  amount           Decimal      @db.Decimal(12, 2)
+  status           PayoutStatus @default(PENDING)
+  bankCode         String?      @map("bank_code") @db.VarChar(50)
+  bankName         String       @map("bank_name") @db.VarChar(100)
+  accountNumber    String       @map("account_number") @db.VarChar(50)
+  accountName      String       @map("account_name") @db.VarChar(150)
+  payoutReference  String       @unique @map("payout_reference") @db.VarChar(255)
+  gatewayReference String?      @map("gateway_reference") @db.VarChar(255)
+  failureReason    String?      @map("failure_reason") @db.Text
+  processedAt      DateTime?    @map("processed_at") @db.Timestamp(6)
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt        DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+
+  organizer User @relation("OrganizerPayouts", fields: [organizerId], references: [id], onDelete: Cascade)
+
+  @@index([organizerId])
+  @@index([status])
+  @@index([createdAt(sort: Desc)])
+  @@map("payouts")
+}

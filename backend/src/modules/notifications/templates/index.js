@@ -9,6 +9,7 @@ import { refundStatus } from './refundStatus.js';
 import { waitlistAvailable } from './waitlistAvailable.js';
 import { eventReminder } from './eventReminder.js';
 import { eventCancelled } from './eventCancelled.js';
+import { organizerPayout } from './organizerPayout.js';
 
 export const TEMPLATES = Object.freeze({
   [NOTIFICATION_TEMPLATES.ORGANIZER_APPLICATION_RECEIVED_ADMIN]: organizerApplicationAdmin,
@@ -21,6 +22,7 @@ export const TEMPLATES = Object.freeze({
   [NOTIFICATION_TEMPLATES.WAITLIST_AVAILABLE]: waitlistAvailable,
   [NOTIFICATION_TEMPLATES.EVENT_REMINDER]: eventReminder,
   [NOTIFICATION_TEMPLATES.EVENT_CANCELLED]: eventCancelled,
+  [NOTIFICATION_TEMPLATES.ORGANIZER_PAYOUT]: organizerPayout,
 });
 
 export {
@@ -34,4 +36,5 @@ export {
   waitlistAvailable,
   eventReminder,
   eventCancelled,
+  organizerPayout,
 };

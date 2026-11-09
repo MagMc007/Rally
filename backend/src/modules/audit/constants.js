@@ -43,6 +43,11 @@ export const AUDIT_ACTIONS = Object.freeze({
 
   // Platform governance domain
   PLATFORM_FEE_CHANGED: 'PLATFORM_FEE_CHANGED',
+
+  // Payout & settlement disbursement domain
+  ORGANIZER_PAYOUT_ORDERED: 'ORGANIZER_PAYOUT_ORDERED',
+  ORGANIZER_PAYOUT_COMPLETED: 'ORGANIZER_PAYOUT_COMPLETED',
+  ORGANIZER_PAYOUT_FAILED: 'ORGANIZER_PAYOUT_FAILED',
 });
 
 /**
@@ -58,6 +63,7 @@ export const AUDIT_ENTITIES = Object.freeze({
   TICKET: 'TICKET',
   REFUND: 'REFUND',
   PLATFORM_SETTINGS: 'PLATFORM_SETTINGS',
+  PAYOUT: 'PAYOUT',
 });
 
 export default {
