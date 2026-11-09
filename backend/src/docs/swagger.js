@@ -4,7 +4,7 @@ export const swaggerSpec = {
   openapi: '3.0.3',
   info: {
     title: 'Rally Event Management & Ticketing API',
-    version: '0.8.0',
+    version: '0.14.5',
     description:
       'Backend API for the Rally smart event management and ticketing platform. Built with Express, Prisma ORM, PostgreSQL, and Supabase Authentication.',
     contact: {
@@ -964,6 +964,334 @@ export const swaggerSpec = {
           },
           403: {
             description: 'Insufficient permissions (requires ORGANIZER or ADMIN role)',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/organizers/payouts/balance': {
+      get: {
+        tags: ['Organizers'],
+        summary: 'Retrieve live available withdrawal balance',
+        description:
+          'Computes available payout balance by subtracting processed refunds and active payouts from net sales on completed events.',
+        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+        responses: {
+          200: {
+            description: 'Payout balance metrics retrieved successfully',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/PayoutBalanceResponse' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Forbidden: Requires ORGANIZER role',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/organizers/payouts': {
+      post: {
+        tags: ['Organizers'],
+        summary: 'Order a self-service payout disbursement',
+        description:
+          'Submits a withdrawal request using 3-phase execution: in-transaction row lock and balance reservation, gateway transfer dispatch, and completion with email receipt.',
+        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/OrderPayoutRequest' },
+            },
+          },
+        },
+        responses: {
+          201: {
+            description: 'Payout request processed successfully',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/PayoutResponse' },
+              },
+            },
+          },
+          400: {
+            description: 'Validation failed or withdrawal below minimum threshold',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Forbidden: Requires ORGANIZER role',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          409: {
+            description: 'Conflict: Insufficient available balance',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+      get: {
+        tags: ['Organizers'],
+        summary: 'List organizer payouts',
+        description:
+          'Retrieves a paginated list of payout disbursement requests belonging to the authenticated organizer.',
+        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+        parameters: [
+          {
+            name: 'status',
+            in: 'query',
+            required: false,
+            description: 'Filter by payout status',
+            schema: {
+              type: 'string',
+              enum: ['PENDING', 'PROCESSING', 'COMPLETED', 'FAILED'],
+            },
+          },
+          {
+            name: 'from',
+            in: 'query',
+            required: false,
+            description: 'Filter by lower creation date bound (ISO 8601)',
+            schema: { type: 'string', format: 'date-time' },
+          },
+          {
+            name: 'to',
+            in: 'query',
+            required: false,
+            description: 'Filter by upper creation date bound (ISO 8601)',
+            schema: { type: 'string', format: 'date-time' },
+          },
+          {
+            name: 'page',
+            in: 'query',
+            required: false,
+            description: 'Page index (default 1)',
+            schema: { type: 'integer', minimum: 1, default: 1 },
+          },
+          {
+            name: 'limit',
+            in: 'query',
+            required: false,
+            description: 'Number of items per page (default 20, max 100)',
+            schema: { type: 'integer', minimum: 1, maximum: 100, default: 20 },
+          },
+        ],
+        responses: {
+          200: {
+            description: 'Paginated list of organizer payouts',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/OrganizerPayoutsListResponse' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Forbidden: Requires ORGANIZER role',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/organizers/payouts/{id}': {
+      get: {
+        tags: ['Organizers'],
+        summary: 'Get single organizer payout details',
+        description:
+          'Retrieves detailed status and destination banking information for a payout. Ownership is strictly enforced.',
+        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            description: 'Payout UUID or unique payoutReference',
+            schema: { type: 'string' },
+          },
+        ],
+        responses: {
+          200: {
+            description: 'Payout details retrieved successfully',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/PayoutResponse' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Forbidden: You do not own this payout record',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          404: {
+            description: 'Payout not found',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/organizers/payouts/{id}/verify': {
+      post: {
+        tags: ['Organizers'],
+        summary: 'Re-verify live gateway payout status',
+        description:
+          'Queries the payment gateway directly to verify and settle any pending or processing payout disbursement.',
+        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            description: 'Payout UUID or unique payoutReference',
+            schema: { type: 'string' },
+          },
+        ],
+        responses: {
+          200: {
+            description: 'Payout status verified and updated successfully',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/PayoutResponse' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Forbidden: You do not own this payout record',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          404: {
+            description: 'Payout not found',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/organizers/payouts/webhook': {
+      post: {
+        tags: ['Organizers'],
+        summary: 'Payment gateway payout webhook callback',
+        description:
+          'Receives asynchronous transfer status notifications from Chapa. Authenticated cryptographically using HMAC-SHA256 signature in the x-chapa-signature header.',
+        parameters: [
+          {
+            name: 'x-chapa-signature',
+            in: 'header',
+            required: true,
+            description: 'HMAC-SHA256 signature computed using webhook secret',
+            schema: { type: 'string' },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['reference'],
+                properties: {
+                  reference: { type: 'string', example: 'PO-20261109-1234' },
+                  status: { type: 'string', example: 'success' },
+                  event: { type: 'string', example: 'transfer.success' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: 'Webhook processed successfully',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    success: { type: 'boolean', example: true },
+                    data: { type: 'object' },
+                  },
+                },
+              },
+            },
+          },
+          401: {
+            description: 'Invalid or missing webhook signature',
             content: {
               'application/json': {
                 schema: { $ref: '#/components/schemas/ErrorEnvelope' },
@@ -3998,6 +4326,198 @@ export const swaggerSpec = {
         },
       },
     },
+    '/api/admin/payouts': {
+      get: {
+        tags: ['Admin'],
+        summary: 'Surveillance query listing all organizer payouts across platform',
+        description:
+          'Provides read-only oversight of all organizer payout disbursements. Note: Admins possess surveillance capabilities only and cannot alter or cancel organizer payouts.',
+        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+        parameters: [
+          {
+            name: 'status',
+            in: 'query',
+            required: false,
+            description: 'Filter by payout status',
+            schema: {
+              type: 'string',
+              enum: ['PENDING', 'PROCESSING', 'COMPLETED', 'FAILED'],
+            },
+          },
+          {
+            name: 'organizerId',
+            in: 'query',
+            required: false,
+            description: 'Filter payouts by organizer UUID',
+            schema: { type: 'string', format: 'uuid' },
+          },
+          {
+            name: 'search',
+            in: 'query',
+            required: false,
+            description: 'Search by reference, bank account, account name, or organizer identity',
+            schema: { type: 'string' },
+          },
+          {
+            name: 'startDate',
+            in: 'query',
+            required: false,
+            description: 'Lower timestamp boundary (ISO 8601)',
+            schema: { type: 'string', format: 'date-time' },
+          },
+          {
+            name: 'endDate',
+            in: 'query',
+            required: false,
+            description: 'Upper timestamp boundary (ISO 8601)',
+            schema: { type: 'string', format: 'date-time' },
+          },
+          {
+            name: 'page',
+            in: 'query',
+            required: false,
+            description: 'Page index (default 1)',
+            schema: { type: 'integer', minimum: 1, default: 1 },
+          },
+          {
+            name: 'limit',
+            in: 'query',
+            required: false,
+            description: 'Items per page (default 20, max 100)',
+            schema: { type: 'integer', minimum: 1, maximum: 100, default: 20 },
+          },
+        ],
+        responses: {
+          200: {
+            description: 'Paginated platform payouts list',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/AdminPayoutsListResponse' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Forbidden: Requires ADMIN role',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/admin/payouts/{id}': {
+      get: {
+        tags: ['Admin'],
+        summary: 'Inspect detailed platform payout record',
+        description:
+          'Retrieves detailed banking information, failure telemetry, and organizer business profile for a specific payout.',
+        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            description: 'Payout UUID or unique payoutReference',
+            schema: { type: 'string' },
+          },
+        ],
+        responses: {
+          200: {
+            description: 'Payout details retrieved successfully',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/AdminPayoutDetailResponse' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Forbidden: Requires ADMIN role',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          404: {
+            description: 'Payout not found',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/admin/platform-settings': {
+      patch: {
+        tags: ['Admin'],
+        summary: 'Update platform-wide settings (minimum withdrawal threshold)',
+        description:
+          'Configures platform governance settings such as minPayoutAmount. Updates are recorded in immutable audit logs.',
+        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/UpdatePlatformSettingsRequest' },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: 'Platform settings updated successfully',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/PlatformSettingsResponse' },
+              },
+            },
+          },
+          400: {
+            description: 'Validation failed: minPayoutAmount must be non-negative',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Forbidden: Requires ADMIN role',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
   },
   components: {
     securitySchemes: {
@@ -6120,6 +6640,138 @@ export const swaggerSpec = {
                   role: { type: 'string', example: 'ADMIN' },
                 },
               },
+            },
+          },
+        },
+      },
+      PayoutBalanceResponse: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: true },
+          data: {
+            type: 'object',
+            properties: {
+              completedNetSales: { type: 'string', example: '10000.00' },
+              refundsDeducted: { type: 'string', example: '500.00' },
+              totalPayoutsDeducted: { type: 'string', example: '2000.00' },
+              availableBalance: { type: 'string', example: '7500.00' },
+              minPayoutAmount: { type: 'string', example: '500.00' },
+              activePayoutsCount: { type: 'integer', example: 2 },
+              canWithdraw: { type: 'boolean', example: true },
+            },
+          },
+        },
+      },
+      OrderPayoutRequest: {
+        type: 'object',
+        required: ['amount', 'bankName', 'accountNumber', 'accountName'],
+        properties: {
+          amount: { type: 'number', minimum: 0.01, example: 1500.00 },
+          bankCode: { type: 'string', example: 'cbe', nullable: true },
+          bankName: { type: 'string', example: 'Commercial Bank of Ethiopia' },
+          accountNumber: { type: 'string', example: '100012345678' },
+          accountName: { type: 'string', example: 'Abebe Bikila' },
+        },
+      },
+      PayoutEntity: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', format: 'uuid' },
+          organizerId: { type: 'string', format: 'uuid' },
+          amount: { type: 'string', example: '1500.00' },
+          status: {
+            type: 'string',
+            enum: ['PENDING', 'PROCESSING', 'COMPLETED', 'FAILED'],
+            example: 'COMPLETED',
+          },
+          bankCode: { type: 'string', example: 'cbe', nullable: true },
+          bankName: { type: 'string', example: 'Commercial Bank of Ethiopia' },
+          accountNumber: { type: 'string', example: '100012345678' },
+          accountName: { type: 'string', example: 'Abebe Bikila' },
+          payoutReference: { type: 'string', example: 'PO-20261109-1234' },
+          gatewayReference: { type: 'string', example: 'CHAPA-TRX-888', nullable: true },
+          failureReason: { type: 'string', example: null, nullable: true },
+          processedAt: { type: 'string', format: 'date-time', nullable: true },
+          createdAt: { type: 'string', format: 'date-time' },
+          updatedAt: { type: 'string', format: 'date-time' },
+        },
+      },
+      PayoutResponse: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: true },
+          message: { type: 'string', example: 'Payout request processed successfully' },
+          data: { $ref: '#/components/schemas/PayoutEntity' },
+        },
+      },
+      OrganizerPayoutsListResponse: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: true },
+          data: {
+            type: 'array',
+            items: { $ref: '#/components/schemas/PayoutEntity' },
+          },
+          meta: { $ref: '#/components/schemas/PaginationMeta' },
+        },
+      },
+      AdminPayoutEntity: {
+        allOf: [
+          { $ref: '#/components/schemas/PayoutEntity' },
+          {
+            type: 'object',
+            properties: {
+              organizer: {
+                type: 'object',
+                properties: {
+                  id: { type: 'string', format: 'uuid' },
+                  name: { type: 'string', example: 'Abebe Bikila' },
+                  username: { type: 'string', example: 'abebeg' },
+                  email: { type: 'string', format: 'email', example: 'abebe@example.com' },
+                  businessName: { type: 'string', example: 'Abebe Productions' },
+                  phone: { type: 'string', example: '+251911223344' },
+                },
+              },
+            },
+          },
+        ],
+      },
+      AdminPayoutsListResponse: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: true },
+          data: {
+            type: 'array',
+            items: { $ref: '#/components/schemas/AdminPayoutEntity' },
+          },
+          meta: { $ref: '#/components/schemas/PaginationMeta' },
+        },
+      },
+      AdminPayoutDetailResponse: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: true },
+          data: { $ref: '#/components/schemas/AdminPayoutEntity' },
+        },
+      },
+      UpdatePlatformSettingsRequest: {
+        type: 'object',
+        required: ['minPayoutAmount'],
+        properties: {
+          minPayoutAmount: { type: 'number', minimum: 0, example: 500.00 },
+        },
+      },
+      PlatformSettingsResponse: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: true },
+          message: { type: 'string', example: 'Platform settings updated successfully' },
+          data: {
+            type: 'object',
+            properties: {
+              id: { type: 'string', format: 'uuid' },
+              minPayoutAmount: { type: 'string', example: '500.00' },
+              updatedAt: { type: 'string', format: 'date-time' },
             },
           },
         },
