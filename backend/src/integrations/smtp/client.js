@@ -22,9 +22,24 @@ export function getSmtpTransporter() {
       pool: true,
       maxConnections: 5,
       maxMessages: 100,
+      connectionTimeout: 10000,
+      greetingTimeout: 10000,
+      socketTimeout: 15000,
     });
   }
   return transporterInstance;
+}
+
+/**
+ * Closes the pooled SMTP transporter and releases open sockets during shutdown.
+ */
+export function closeSmtpTransporter() {
+  if (transporterInstance) {
+    if (typeof transporterInstance.close === 'function') {
+      transporterInstance.close();
+    }
+    transporterInstance = null;
+  }
 }
 
 /**

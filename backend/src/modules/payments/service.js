@@ -908,6 +908,7 @@ export async function approveRefund({ refundId, adminUser, auditContext }) {
       txRef: phase1.payment.transactionId,
       amount: phase1.refund.amount,
       reason: phase1.refund.reason,
+      idempotencyKey: refundId,
     });
   } catch (err) {
     chapaError = err;
@@ -1270,11 +1271,21 @@ export async function processApprovedRefundBatch(limit = DEFAULT_REFUND_BATCH_SI
         txRef: payment.transactionId,
         amount: refund.amount,
         reason: refund.reason || 'Event cancellation refund',
+        idempotencyKey: refund.id,
       });
 
-      // State finalization in transaction
+      // State finalization in transaction with status re-verification to prevent duplicate execution
+      let finalized = false;
       await withTransaction(async (tx) => {
-        await paymentRepository.lockRefundById(refund.id, tx);
+        const lockedRefund = await paymentRepository.lockRefundById(refund.id, tx);
+        if (!lockedRefund || lockedRefund.status !== REFUND_STATUS.APPROVED) {
+          logger.info(
+            { refundId: refund.id, status: lockedRefund?.status },
+            'Skipping batch refund finalization because record is no longer APPROVED'
+          );
+          return;
+        }
+
         await paymentRepository.lockPaymentById(payment.id, tx);
         const order = await orderRepository.lockOrder(refund.orderId, tx);
         if (order) {
@@ -1329,9 +1340,13 @@ export async function processApprovedRefundBatch(limit = DEFAULT_REFUND_BATCH_SI
           },
           tx
         );
+
+        finalized = true;
       });
 
-      succeeded += 1;
+      if (finalized) {
+        succeeded += 1;
+      }
     } catch (err) {
       failed += 1;
       logger.error(
@@ -1340,6 +1355,11 @@ export async function processApprovedRefundBatch(limit = DEFAULT_REFUND_BATCH_SI
       );
 
       await withTransaction(async (tx) => {
+        const lockedRefund = await paymentRepository.lockRefundById(refund.id, tx);
+        if (!lockedRefund || lockedRefund.status !== REFUND_STATUS.APPROVED) {
+          return;
+        }
+
         await paymentRepository.updateRefund(
           refund.id,
           {

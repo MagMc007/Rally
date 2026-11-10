@@ -143,8 +143,8 @@ app.get('/', (req, res) => {
     success: true,
     data: {
       name: 'Rally API',
-      version: '0.1.0',
-      milestone: 'M1 - Foundation',
+      version: '1.0.0',
+      status: 'operational',
     },
   });
 });

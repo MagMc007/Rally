@@ -297,10 +297,14 @@ export async function verifyPayment(txRef, timeoutMs = DEFAULT_CHAPA_TIMEOUT_MS)
  * @param {string} params.txRef Transaction reference
  * @param {number|string} [params.amount] Refund amount
  * @param {string} [params.reason] Reason for refund
+ * @param {string} [params.idempotencyKey] Idempotency key for safe gateway retries
  * @param {number} [timeoutMs] Optional custom timeout in milliseconds
  * @returns {Promise<object>}
  */
-export async function refundPayment({ txRef, amount, reason }, timeoutMs = DEFAULT_CHAPA_TIMEOUT_MS) {
+export async function refundPayment(
+  { txRef, amount, reason, idempotencyKey },
+  timeoutMs = DEFAULT_CHAPA_TIMEOUT_MS
+) {
   if (!txRef) {
     throw new ChapaApiError(400, 'MISSING_TX_REF', 'Transaction reference is required for refund');
   }
@@ -315,6 +319,9 @@ export async function refundPayment({ txRef, amount, reason }, timeoutMs = DEFAU
     '/refund',
     {
       method: 'POST',
+      headers: {
+        'Idempotency-Key': idempotencyKey || txRef,
+      },
       body: JSON.stringify(payload),
     },
     timeoutMs

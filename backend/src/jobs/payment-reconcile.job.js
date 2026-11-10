@@ -3,6 +3,11 @@ import * as paymentRepository from '../modules/payments/repository.js';
 import * as paymentService from '../modules/payments/service.js';
 import * as chapaClient from '../integrations/chapa/client.js';
 import { registerWorker } from './queue.js';
+import {
+  ADVISORY_LOCK_IDS,
+  runTrackedSweep,
+  tryAcquireAdvisoryXactLock,
+} from './coordinator.js';
 import { logger } from '../utils/logger.js';
 import { env } from '../config/env.js';
 
@@ -32,6 +37,12 @@ export async function runPaymentReconciliationSweep(
   try {
     // 1. Locate stale pending payments with row locking
     await withTransaction(async (tx) => {
+      const acquired = await tryAcquireAdvisoryXactLock(tx, ADVISORY_LOCK_IDS.PAYMENT_RECONCILE);
+      if (!acquired) {
+        logger.debug('Skipping payment reconciliation sweep because another worker holds the advisory lock');
+        return;
+      }
+
       candidates = await paymentRepository.findStalePendingPayments(staleMinutes, batchSize, tx);
     });
   } catch (error) {
@@ -99,7 +110,7 @@ export async function runPaymentReconciliationSweep(
  */
 export async function processPaymentReconciliationJob(job) {
   logger.info({ jobId: job?.id }, 'Processing background payment reconciliation job');
-  return runPaymentReconciliationSweep();
+  return runTrackedSweep(PAYMENT_RECONCILE_QUEUE_NAME, () => runPaymentReconciliationSweep());
 }
 
 /**
@@ -125,7 +136,7 @@ export async function startPaymentReconcileWorker() {
   if (!intervalTimer) {
     intervalTimer = setInterval(async () => {
       try {
-        await runPaymentReconciliationSweep();
+        await runTrackedSweep(PAYMENT_RECONCILE_QUEUE_NAME, () => runPaymentReconciliationSweep());
       } catch (err) {
         logger.error({ error: err.message }, 'Periodic payment reconciliation sweep failed');
       }
