@@ -7,6 +7,7 @@ import { env } from './config/env.js';
 import { logger } from './utils/logger.js';
 import { NotFoundError } from './utils/errors.js';
 import { errorHandler } from './middleware/error.js';
+import { globalLimiter, verifyWebhookIp } from './middleware/rateLimit.js';
 import { healthRouter } from './routes/health.js';
 import { authRouter } from './modules/auth/routes.js';
 import { usersRouter } from './modules/users/routes.js';
@@ -22,6 +23,9 @@ import { handlePayoutWebhook } from './modules/organizer/controller.js';
 import { swaggerSpec, swaggerUi } from './docs/swagger.js';
 
 export const app = express();
+
+// Trust reverse proxy headers when configured for accurate client IP resolution
+app.set('trust proxy', env.TRUST_PROXY);
 
 // 1. Security headers
 app.use(helmet());
@@ -96,7 +100,8 @@ app.use((req, res, next) => {
   next();
 });
 
-// 7. Routes
+// 7. Global Rate Limiting & Routes
+app.use(globalLimiter);
 app.use(healthRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/users', usersRouter);
@@ -109,8 +114,8 @@ app.use('/api/orders', ordersRouter);
 app.use('/api/payments', paymentsRouter);
 app.use('/api/admin', adminRouter);
 // Webhook route alias for external gateway (Chapa configured endpoint)
-app.post('/api/webhooks/chapa', handleWebhook);
-app.post('/api/payouts/webhook', handlePayoutWebhook);
+app.post('/api/webhooks/chapa', verifyWebhookIp, handleWebhook);
+app.post('/api/payouts/webhook', verifyWebhookIp, handlePayoutWebhook);
 
 
 // Swagger Documentation

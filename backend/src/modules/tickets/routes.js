@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { requireAuth, optionalAuth } from '../../middleware/auth.js';
 import { requireRole } from '../../middleware/role.js';
 import { validate } from '../../middleware/validate.js';
+import { discoveryLimiter, checkInLimiter } from '../../middleware/rateLimit.js';
 import * as ticketController from './controller.js';
 import {
   eventIdParamSchema,
@@ -31,6 +32,7 @@ eventTicketTypesRouter.post(
 // 2. List ticket tiers for an event (Public for published events, Owner/Admin for draft)
 eventTicketTypesRouter.get(
   '/',
+  discoveryLimiter,
   optionalAuth,
   validate({ params: eventIdParamSchema }),
   ticketController.listTicketTypes
@@ -77,6 +79,7 @@ ticketsRouter.post(
   '/check-in',
   requireAuth,
   requireRole('ORGANIZER'),
+  checkInLimiter,
   validate({ body: checkInBodySchema }),
   ticketController.checkInTicket
 );

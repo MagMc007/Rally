@@ -206,6 +206,7 @@ export const swaggerSpec = {
               },
             },
           },
+          429: { $ref: '#/components/responses/RateLimitExceeded' },
         },
       },
     },
@@ -284,6 +285,7 @@ export const swaggerSpec = {
               },
             },
           },
+          429: { $ref: '#/components/responses/RateLimitExceeded' },
         },
       },
     },
@@ -348,6 +350,7 @@ export const swaggerSpec = {
               },
             },
           },
+          429: { $ref: '#/components/responses/RateLimitExceeded' },
         },
       },
     },
@@ -900,6 +903,7 @@ export const swaggerSpec = {
               },
             },
           },
+          429: { $ref: '#/components/responses/RateLimitExceeded' },
         },
       },
     },
@@ -1064,6 +1068,7 @@ export const swaggerSpec = {
               },
             },
           },
+          429: { $ref: '#/components/responses/RateLimitExceeded' },
         },
       },
       get: {
@@ -1691,6 +1696,7 @@ export const swaggerSpec = {
               },
             },
           },
+          429: { $ref: '#/components/responses/RateLimitExceeded' },
         },
       },
       post: {
@@ -1843,6 +1849,7 @@ export const swaggerSpec = {
               },
             },
           },
+          429: { $ref: '#/components/responses/RateLimitExceeded' },
         },
       },
       patch: {
@@ -2647,6 +2654,7 @@ export const swaggerSpec = {
                 },
               },
             },
+            429: { $ref: '#/components/responses/RateLimitExceeded' },
           },
         },
       },
@@ -2908,6 +2916,7 @@ export const swaggerSpec = {
               },
             },
           },
+          429: { $ref: '#/components/responses/RateLimitExceeded' },
         },
       },
     },
@@ -3084,6 +3093,7 @@ export const swaggerSpec = {
               },
             },
           },
+          429: { $ref: '#/components/responses/RateLimitExceeded' },
         },
       },
       get: {
@@ -3327,6 +3337,7 @@ export const swaggerSpec = {
               },
             },
           },
+          429: { $ref: '#/components/responses/RateLimitExceeded' },
         },
       },
     },
@@ -3535,6 +3546,7 @@ export const swaggerSpec = {
               },
             },
           },
+          429: { $ref: '#/components/responses/RateLimitExceeded' },
         },
       },
     },
@@ -4532,6 +4544,22 @@ export const swaggerSpec = {
         in: 'cookie',
         name: 'access_token',
         description: 'Session cookie containing the Supabase JWT access token: access_token=<jwt>',
+      },
+    },
+    responses: {
+      RateLimitExceeded: {
+        description: 'Rate limit exceeded. Retry after the duration specified in the Retry-After header.',
+        headers: {
+          'Retry-After': {
+            description: 'Seconds to wait before retrying the request',
+            schema: { type: 'integer', example: 60 },
+          },
+        },
+        content: {
+          'application/json': {
+            schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+          },
+        },
       },
     },
     schemas: {

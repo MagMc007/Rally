@@ -2,6 +2,11 @@ import { Router } from 'express';
 import { requireAuth } from '../../middleware/auth.js';
 import { requireRole } from '../../middleware/role.js';
 import { validate } from '../../middleware/validate.js';
+import {
+  organizerApplyLimiter,
+  payoutOrderLimiter,
+  verifyWebhookIp,
+} from '../../middleware/rateLimit.js';
 import * as organizerController from './controller.js';
 import {
   applySchema,
@@ -19,6 +24,7 @@ export const organizerRouter = Router();
 organizerRouter.post(
   '/apply',
   requireAuth,
+  organizerApplyLimiter,
   validate({ body: applySchema }),
   organizerController.apply
 );
@@ -77,6 +83,7 @@ organizerRouter.get(
 // 8. Public / Gateway Payout Webhook Callback (Cryptographically verified via HMAC signature)
 organizerRouter.post(
   '/payouts/webhook',
+  verifyWebhookIp,
   organizerController.handlePayoutWebhook
 );
 
@@ -93,6 +100,7 @@ organizerRouter.post(
   '/payouts',
   requireAuth,
   requireRole('ORGANIZER'),
+  payoutOrderLimiter,
   validate({ body: orderPayoutSchema }),
   organizerController.orderPayout
 );
