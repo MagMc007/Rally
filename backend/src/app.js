@@ -5,7 +5,7 @@ import helmet from 'helmet';
 import cors from 'cors';
 import { env } from './config/env.js';
 import { logger } from './utils/logger.js';
-import { NotFoundError } from './utils/errors.js';
+import { ForbiddenError, NotFoundError } from './utils/errors.js';
 import { errorHandler } from './middleware/error.js';
 import { globalLimiter, verifyWebhookIp } from './middleware/rateLimit.js';
 import { healthRouter } from './routes/health.js';
@@ -46,7 +46,7 @@ app.use(
         return callback(null, true);
       }
 
-      return callback(new Error(`Origin ${origin} not allowed by CORS`));
+      return callback(new ForbiddenError(`Origin ${origin} not allowed by CORS`));
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
@@ -54,16 +54,16 @@ app.use(
   })
 );
 
-// 3. Body parsing with rawBody capture for webhook signature verification (needed in M9)
+// Body parsing with strict size limit and rawBody capture for webhook signature verification
 app.use(
   express.json({
-    limit: '2mb',
+    limit: '256kb',
     verify: (req, res, buf) => {
       req.rawBody = buf;
     },
   })
 );
-app.use(express.urlencoded({ extended: true, limit: '2mb' }));
+app.use(express.urlencoded({ extended: true, limit: '256kb' }));
 
 // 4. Request ID and correlation tracing middleware
 app.use((req, res, next) => {
@@ -126,7 +126,10 @@ app.get('/api-docs/json', (req, res) => {
 app.use(
   '/api-docs',
   (req, res, next) => {
-    res.removeHeader('Content-Security-Policy');
+    res.setHeader(
+      'Content-Security-Policy',
+      "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; frame-ancestors 'none';"
+    );
     next();
   },
   swaggerUi.serve,
