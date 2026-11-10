@@ -38,12 +38,16 @@ export function errorHandler(err, req, res, next) {
       code: issue.code,
     }));
   }
-  // 3. Express body-parser JSON syntax error
+  // 3. Express body-parser JSON syntax and payload size errors
   else if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
     statusCode = 400;
     code = 'VALIDATION_ERROR';
     message = 'Malformed JSON in request body';
     details = [{ message: err.message }];
+  } else if (err?.type === 'entity.too.large' || err?.status === 413) {
+    statusCode = 413;
+    code = 'PAYLOAD_TOO_LARGE';
+    message = 'Request payload exceeds maximum allowed size';
   }
   // 4. Prisma known request errors
   else if (err instanceof Prisma.PrismaClientKnownRequestError) {

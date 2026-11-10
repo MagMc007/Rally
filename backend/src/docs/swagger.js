@@ -4,7 +4,7 @@ export const swaggerSpec = {
   openapi: '3.0.3',
   info: {
     title: 'Rally Event Management & Ticketing API',
-    version: '0.14.5',
+    version: '1.0.0',
     description:
       'Backend API for the Rally smart event management and ticketing platform. Built with Express, Prisma ORM, PostgreSQL, and Supabase Authentication.',
     contact: {
@@ -108,8 +108,8 @@ export const swaggerSpec = {
                       type: 'object',
                       properties: {
                         name: { type: 'string', example: 'Rally API' },
-                        version: { type: 'string', example: '0.1.0' },
-                        milestone: { type: 'string', example: 'M1 - Foundation' },
+                        version: { type: 'string', example: '1.0.0' },
+                        status: { type: 'string', example: 'operational' },
                       },
                     },
                   },
@@ -206,6 +206,7 @@ export const swaggerSpec = {
               },
             },
           },
+          429: { $ref: '#/components/responses/RateLimitExceeded' },
         },
       },
     },
@@ -284,6 +285,7 @@ export const swaggerSpec = {
               },
             },
           },
+          429: { $ref: '#/components/responses/RateLimitExceeded' },
         },
       },
     },
@@ -348,6 +350,7 @@ export const swaggerSpec = {
               },
             },
           },
+          429: { $ref: '#/components/responses/RateLimitExceeded' },
         },
       },
     },
@@ -900,6 +903,7 @@ export const swaggerSpec = {
               },
             },
           },
+          429: { $ref: '#/components/responses/RateLimitExceeded' },
         },
       },
     },
@@ -1064,6 +1068,7 @@ export const swaggerSpec = {
               },
             },
           },
+          429: { $ref: '#/components/responses/RateLimitExceeded' },
         },
       },
       get: {
@@ -1292,6 +1297,79 @@ export const swaggerSpec = {
           },
           401: {
             description: 'Invalid or missing webhook signature',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Webhook source IP is not in CHAPA_WEBHOOK_IPS allowlist',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/payouts/webhook': {
+      post: {
+        tags: ['Organizers'],
+        summary: 'Payout webhook callback alias',
+        description:
+          'Gateway alias for organizer payout transfer status notifications. Authenticated via HMAC-SHA256 signature in the x-chapa-signature header.',
+        parameters: [
+          {
+            name: 'x-chapa-signature',
+            in: 'header',
+            required: true,
+            description: 'HMAC-SHA256 signature computed using webhook secret',
+            schema: { type: 'string' },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['reference'],
+                properties: {
+                  reference: { type: 'string', example: 'PO-20261109-1234' },
+                  status: { type: 'string', example: 'success' },
+                  event: { type: 'string', example: 'transfer.success' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: 'Webhook processed successfully',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    success: { type: 'boolean', example: true },
+                    data: { type: 'object' },
+                  },
+                },
+              },
+            },
+          },
+          401: {
+            description: 'Invalid or missing webhook signature',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Webhook source IP is not in CHAPA_WEBHOOK_IPS allowlist',
             content: {
               'application/json': {
                 schema: { $ref: '#/components/schemas/ErrorEnvelope' },
@@ -1691,6 +1769,7 @@ export const swaggerSpec = {
               },
             },
           },
+          429: { $ref: '#/components/responses/RateLimitExceeded' },
         },
       },
       post: {
@@ -1843,6 +1922,7 @@ export const swaggerSpec = {
               },
             },
           },
+          429: { $ref: '#/components/responses/RateLimitExceeded' },
         },
       },
       patch: {
@@ -2647,6 +2727,7 @@ export const swaggerSpec = {
                 },
               },
             },
+            429: { $ref: '#/components/responses/RateLimitExceeded' },
           },
         },
       },
@@ -2908,6 +2989,7 @@ export const swaggerSpec = {
               },
             },
           },
+          429: { $ref: '#/components/responses/RateLimitExceeded' },
         },
       },
     },
@@ -3084,6 +3166,7 @@ export const swaggerSpec = {
               },
             },
           },
+          429: { $ref: '#/components/responses/RateLimitExceeded' },
         },
       },
       get: {
@@ -3327,6 +3410,7 @@ export const swaggerSpec = {
               },
             },
           },
+          429: { $ref: '#/components/responses/RateLimitExceeded' },
         },
       },
     },
@@ -3450,6 +3534,93 @@ export const swaggerSpec = {
               },
             },
           },
+          403: {
+            description: 'Webhook source IP is not in CHAPA_WEBHOOK_IPS allowlist',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/api/webhooks/chapa': {
+      post: {
+        tags: ['Payments'],
+        summary: 'Chapa payment webhook callback alias',
+        description:
+          'Gateway alias for Chapa payment webhook callbacks. Authenticated via HMAC-SHA256 signature in the x-chapa-signature header and independently verified with Chapa before order fulfillment.',
+        parameters: [
+          {
+            name: 'x-chapa-signature',
+            in: 'header',
+            required: true,
+            description: 'HMAC-SHA256 signature calculated from the raw request body',
+            schema: { type: 'string' },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  event: { type: 'string', example: 'charge.success' },
+                  tx_ref: { type: 'string', example: 'rally_12345678_abcdef01' },
+                  reference: { type: 'string', example: 'chapa_tx_998877' },
+                  status: { type: 'string', example: 'success' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: 'Webhook processed successfully or acknowledged idempotently',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    success: { type: 'boolean', example: true },
+                    data: {
+                      type: 'object',
+                      properties: {
+                        processed: { type: 'boolean', example: true },
+                        status: { type: 'string', example: 'SUCCESS' },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          400: {
+            description: 'Malformed payload or missing transaction reference',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          401: {
+            description: 'Invalid or missing cryptographic webhook signature',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
+          403: {
+            description: 'Webhook source IP is not in CHAPA_WEBHOOK_IPS allowlist',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
         },
       },
     },
@@ -3535,6 +3706,7 @@ export const swaggerSpec = {
               },
             },
           },
+          429: { $ref: '#/components/responses/RateLimitExceeded' },
         },
       },
     },
@@ -4532,6 +4704,22 @@ export const swaggerSpec = {
         in: 'cookie',
         name: 'access_token',
         description: 'Session cookie containing the Supabase JWT access token: access_token=<jwt>',
+      },
+    },
+    responses: {
+      RateLimitExceeded: {
+        description: 'Rate limit exceeded. Retry after the duration specified in the Retry-After header.',
+        headers: {
+          'Retry-After': {
+            description: 'Seconds to wait before retrying the request',
+            schema: { type: 'integer', example: 60 },
+          },
+        },
+        content: {
+          'application/json': {
+            schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+          },
+        },
       },
     },
     schemas: {

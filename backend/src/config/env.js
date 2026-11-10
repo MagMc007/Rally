@@ -10,6 +10,20 @@ const isTest = process.env.NODE_ENV === 'test';
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   PORT: z.coerce.number().default(5000),
+  TRUST_PROXY: z.preprocess(
+    (val) => {
+      if (val === undefined || val === '') return undefined;
+      if (typeof val === 'boolean' || typeof val === 'number') return val;
+      const trimmed = String(val).trim().toLowerCase();
+      if (trimmed === 'true') return true;
+      if (trimmed === 'false') return false;
+      if (/^\d+$/.test(trimmed)) return Number(trimmed);
+      return String(val).trim();
+    },
+    z
+      .union([z.boolean(), z.number().int().nonnegative(), z.string().min(1)])
+      .default(process.env.NODE_ENV === 'production' ? 1 : false)
+  ),
   CORS_ORIGINS: z.string().default('http://localhost:3000,http://localhost:5173'),
   FRONTEND_URL: z.string().url().default('http://localhost:3000'),
 
@@ -31,6 +45,7 @@ const envSchema = z.object({
   SUPABASE_SERVICE_ROLE_KEY: isTest
     ? z.string().default('mock-service-role-key')
     : z.string().min(1, 'SUPABASE_SERVICE_ROLE_KEY is required'),
+  SUPABASE_TIMEOUT_MS: z.coerce.number().int().positive().default(10000),
 
   // Chapa Payments
   CHAPA_SECRET_KEY: isTest
@@ -39,6 +54,7 @@ const envSchema = z.object({
   CHAPA_WEBHOOK_SECRET: isTest
     ? z.string().default('mock-chapa-webhook-secret')
     : z.string().min(1, 'CHAPA_WEBHOOK_SECRET is required'),
+  CHAPA_WEBHOOK_IPS: z.string().default(''),
   CHAPA_CALLBACK_URL: isTest
     ? z.string().default('http://localhost:5000/api/payments/callback')
     : z.string().url('CHAPA_CALLBACK_URL must be a valid URL'),
@@ -89,7 +105,10 @@ if (!parsed.success) {
 
 export const env = {
   ...parsed.data,
-  corsOriginsList: parsed.data.CORS_ORIGINS.split(',').map((origin) => origin.trim()),
+  corsOriginsList: parsed.data.CORS_ORIGINS.split(',').map((origin) => origin.trim()).filter(Boolean),
+  chapaWebhookIpsList: parsed.data.CHAPA_WEBHOOK_IPS
+    ? parsed.data.CHAPA_WEBHOOK_IPS.split(',').map((ip) => ip.trim()).filter(Boolean)
+    : [],
 };
 
 export default env;

@@ -1,5 +1,6 @@
 import { batchCompletePastEvents } from '../modules/events/repository.js';
 import { registerWorker } from './queue.js';
+import { runTrackedSweep } from './coordinator.js';
 import { logger } from '../utils/logger.js';
 import { env } from '../config/env.js';
 
@@ -46,7 +47,7 @@ export async function runEventCompletionSweep(cutoffDate = new Date()) {
  */
 export async function processEventCompletionJob(job) {
   logger.info({ jobId: job?.id }, 'Processing background event completion job');
-  return runEventCompletionSweep();
+  return runTrackedSweep(EVENT_COMPLETION_QUEUE_NAME, () => runEventCompletionSweep());
 }
 
 /**
@@ -73,7 +74,7 @@ export async function startEventCompletionWorker() {
   if (!intervalTimer) {
     intervalTimer = setInterval(async () => {
       try {
-        await runEventCompletionSweep();
+        await runTrackedSweep(EVENT_COMPLETION_QUEUE_NAME, () => runEventCompletionSweep());
       } catch (err) {
         logger.error({ error: err.message }, 'Periodic event completion sweep failed');
       }

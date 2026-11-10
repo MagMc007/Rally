@@ -3,7 +3,7 @@ import { prisma } from '../database/client.js';
 async function main() {
   console.log('\n================== 1. PG-BOSS QUEUE JOBS (pgboss.job) ==================');
   try {
-    const jobs = await prisma.$queryRawUnsafe(`
+    const jobs = await prisma.$queryRaw`
       SELECT 
         id, 
         name as queue, 
@@ -16,8 +16,8 @@ async function main() {
         completed_on 
       FROM pgboss.job 
       ORDER BY created_on DESC 
-      LIMIT 10;
-    `);
+      LIMIT 10
+    `;
 
     if (!jobs || jobs.length === 0) {
       console.log('No jobs found in pgboss.job.');

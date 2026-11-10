@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { requireAuth } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
+import { orderCreationLimiter } from '../../middleware/rateLimit.js';
 import * as orderController from './controller.js';
 import {
   createOrderSchema,
@@ -17,6 +18,7 @@ ordersRouter.use(requireAuth);
 // 1. Create order and reserve inventory hold
 ordersRouter.post(
   '/',
+  orderCreationLimiter,
   validate(createOrderSchema),
   orderController.createOrder
 );

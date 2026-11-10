@@ -1,5 +1,6 @@
 import { processApprovedRefundBatch } from '../modules/payments/service.js';
 import { registerWorker } from './queue.js';
+import { runTrackedSweep } from './coordinator.js';
 import { logger } from '../utils/logger.js';
 import { env } from '../config/env.js';
 
@@ -43,7 +44,7 @@ export async function runRefundSweep(batchSize = DEFAULT_BATCH_SIZE) {
  */
 export async function processRefundJob(job) {
   const batchSize = job?.data?.batchSize || DEFAULT_BATCH_SIZE;
-  return await runRefundSweep(batchSize);
+  return runTrackedSweep(REFUND_QUEUE_NAME, () => runRefundSweep(batchSize));
 }
 
 /**
@@ -67,7 +68,7 @@ export async function startRefundWorker() {
   if (!intervalTimer) {
     intervalTimer = setInterval(async () => {
       try {
-        await runRefundSweep();
+        await runTrackedSweep(REFUND_QUEUE_NAME, () => runRefundSweep());
       } catch (err) {
         logger.error({ error: err.message }, 'Periodic refund sweep failed');
       }

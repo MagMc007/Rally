@@ -5,8 +5,9 @@ import helmet from 'helmet';
 import cors from 'cors';
 import { env } from './config/env.js';
 import { logger } from './utils/logger.js';
-import { NotFoundError } from './utils/errors.js';
+import { ForbiddenError, NotFoundError } from './utils/errors.js';
 import { errorHandler } from './middleware/error.js';
+import { globalLimiter, verifyWebhookIp } from './middleware/rateLimit.js';
 import { healthRouter } from './routes/health.js';
 import { authRouter } from './modules/auth/routes.js';
 import { usersRouter } from './modules/users/routes.js';
@@ -22,6 +23,9 @@ import { handlePayoutWebhook } from './modules/organizer/controller.js';
 import { swaggerSpec, swaggerUi } from './docs/swagger.js';
 
 export const app = express();
+
+// Trust reverse proxy headers when configured for accurate client IP resolution
+app.set('trust proxy', env.TRUST_PROXY);
 
 // 1. Security headers
 app.use(helmet());
@@ -42,7 +46,7 @@ app.use(
         return callback(null, true);
       }
 
-      return callback(new Error(`Origin ${origin} not allowed by CORS`));
+      return callback(new ForbiddenError(`Origin ${origin} not allowed by CORS`));
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
@@ -50,16 +54,16 @@ app.use(
   })
 );
 
-// 3. Body parsing with rawBody capture for webhook signature verification (needed in M9)
+// Body parsing with strict size limit and rawBody capture for webhook signature verification
 app.use(
   express.json({
-    limit: '2mb',
+    limit: '256kb',
     verify: (req, res, buf) => {
       req.rawBody = buf;
     },
   })
 );
-app.use(express.urlencoded({ extended: true, limit: '2mb' }));
+app.use(express.urlencoded({ extended: true, limit: '256kb' }));
 
 // 4. Request ID and correlation tracing middleware
 app.use((req, res, next) => {
@@ -96,7 +100,8 @@ app.use((req, res, next) => {
   next();
 });
 
-// 7. Routes
+// 7. Global Rate Limiting & Routes
+app.use(globalLimiter);
 app.use(healthRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/users', usersRouter);
@@ -109,8 +114,8 @@ app.use('/api/orders', ordersRouter);
 app.use('/api/payments', paymentsRouter);
 app.use('/api/admin', adminRouter);
 // Webhook route alias for external gateway (Chapa configured endpoint)
-app.post('/api/webhooks/chapa', handleWebhook);
-app.post('/api/payouts/webhook', handlePayoutWebhook);
+app.post('/api/webhooks/chapa', verifyWebhookIp, handleWebhook);
+app.post('/api/payouts/webhook', verifyWebhookIp, handlePayoutWebhook);
 
 
 // Swagger Documentation
@@ -121,7 +126,10 @@ app.get('/api-docs/json', (req, res) => {
 app.use(
   '/api-docs',
   (req, res, next) => {
-    res.removeHeader('Content-Security-Policy');
+    res.setHeader(
+      'Content-Security-Policy',
+      "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; frame-ancestors 'none';"
+    );
     next();
   },
   swaggerUi.serve,
@@ -135,8 +143,8 @@ app.get('/', (req, res) => {
     success: true,
     data: {
       name: 'Rally API',
-      version: '0.1.0',
-      milestone: 'M1 - Foundation',
+      version: '1.0.0',
+      status: 'operational',
     },
   });
 });

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { requireAuth, optionalAuth } from '../../middleware/auth.js';
 import { requireRole } from '../../middleware/role.js';
 import { validate } from '../../middleware/validate.js';
+import { discoveryLimiter } from '../../middleware/rateLimit.js';
 import * as eventController from './controller.js';
 import {
   createEventSchema,
@@ -29,6 +30,7 @@ eventsRouter.use('/:eventId/ticket-types', eventTicketTypesRouter);
 // 1. Discover public events or filter own created events (Public or Authenticated)
 eventsRouter.get(
   '/',
+  discoveryLimiter,
   optionalAuth,
   validate({ query: listEventsQuerySchema }),
   eventController.discoverEvents
@@ -56,6 +58,7 @@ eventsRouter.get(
 // 4. Retrieve event details (Public or Authenticated)
 eventsRouter.get(
   '/:id',
+  discoveryLimiter,
   optionalAuth,
   validate({ params: eventIdParamSchema }),
   eventController.getEventDetails

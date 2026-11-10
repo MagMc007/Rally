@@ -4,6 +4,11 @@ import * as inventory from '../modules/orders/inventory.js';
 import * as auditService from '../modules/audit/service.js';
 import { AUDIT_ACTIONS, AUDIT_ENTITIES } from '../modules/audit/constants.js';
 import { registerWorker } from './queue.js';
+import {
+  ADVISORY_LOCK_IDS,
+  runTrackedSweep,
+  tryAcquireAdvisoryXactLock,
+} from './coordinator.js';
 import { logger } from '../utils/logger.js';
 import { env } from '../config/env.js';
 
@@ -40,6 +45,12 @@ export async function runOrderExpirationSweep(batchSize = 50) {
 
   try {
     await withTransaction(async (tx) => {
+      const acquired = await tryAcquireAdvisoryXactLock(tx, ADVISORY_LOCK_IDS.ORDER_EXPIRATION);
+      if (!acquired) {
+        logger.debug('Skipping order expiration sweep because another worker holds the advisory lock');
+        return;
+      }
+
       const expiredOrders = await findExpiredPendingOrders(batchSize, tx);
       if (!expiredOrders || expiredOrders.length === 0) {
         return;
@@ -99,7 +110,7 @@ export async function runOrderExpirationSweep(batchSize = 50) {
  */
 export async function processOrderExpirationJob(job) {
   logger.info({ jobId: job?.id }, 'Processing background order expiration job');
-  return runOrderExpirationSweep();
+  return runTrackedSweep(ORDER_EXPIRATION_QUEUE_NAME, () => runOrderExpirationSweep());
 }
 
 /**
@@ -125,7 +136,7 @@ export async function startOrderExpirationWorker() {
   if (!intervalTimer) {
     intervalTimer = setInterval(async () => {
       try {
-        await runOrderExpirationSweep();
+        await runTrackedSweep(ORDER_EXPIRATION_QUEUE_NAME, () => runOrderExpirationSweep());
       } catch (err) {
         logger.error({ error: err.message }, 'Periodic order expiration sweep failed');
       }

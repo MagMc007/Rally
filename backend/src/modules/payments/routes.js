@@ -1,6 +1,11 @@
 import { Router } from 'express';
 import { requireAuth } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
+import {
+  paymentInitLimiter,
+  refundRequestLimiter,
+  verifyWebhookIp,
+} from '../../middleware/rateLimit.js';
 import * as paymentController from './controller.js';
 import {
   initiatePaymentSchema,
@@ -13,6 +18,7 @@ export const paymentsRouter = Router();
 // 1. Chapa Webhook callback (Signature verified; must be mounted before parameterised routes)
 paymentsRouter.post(
   '/webhook',
+  verifyWebhookIp,
   paymentController.handleWebhook
 );
 
@@ -20,6 +26,7 @@ paymentsRouter.post(
 paymentsRouter.post(
   '/',
   requireAuth,
+  paymentInitLimiter,
   validate(initiatePaymentSchema),
   paymentController.initiatePayment
 );
@@ -28,6 +35,7 @@ paymentsRouter.post(
 paymentsRouter.post(
   '/:id/refund',
   requireAuth,
+  refundRequestLimiter,
   validate(requestRefundSchema),
   paymentController.requestOrDirectRefund
 );
