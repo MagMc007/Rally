@@ -2,6 +2,7 @@
  * Centralized RTK Query cache tag definitions.
  */
 export const TAG_TYPES = [
+  'Auth',
   'Me',
   'Event',
   'EventList',

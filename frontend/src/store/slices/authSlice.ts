@@ -1,15 +1,15 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
-import { User } from '@/types/common';
 
+/**
+ * Ephemeral client state governing authentication navigation and session expiry notices.
+ */
 export interface AuthState {
-  user: User | null;
-  isAuthenticated: boolean;
+  redirectAfterLogin: string | null;
   sessionExpired: boolean;
 }
 
 const initialState: AuthState = {
-  user: null,
-  isAuthenticated: false,
+  redirectAfterLogin: null,
   sessionExpired: false,
 };
 
@@ -17,25 +17,34 @@ export const authSlice = createSlice({
   name: 'auth',
   initialState,
   reducers: {
-    setCredentials(state, action: PayloadAction<{ user: User }>) {
-      state.user = action.payload.user;
-      state.isAuthenticated = true;
-      state.sessionExpired = false;
+    /**
+     * Stores the destination path the user attempted to access before redirecting to login.
+     * @param state Current slice state
+     * @param action Target path string or null to clear
+     */
+    setRedirectAfterLogin(state, action: PayloadAction<string | null>) {
+      state.redirectAfterLogin = action.payload;
     },
+
+    /**
+     * Flags whether the user's session expired and triggers the re-authentication modal.
+     * @param state Current slice state
+     * @param action Boolean indicating expired status
+     */
     setSessionExpired(state, action: PayloadAction<boolean>) {
       state.sessionExpired = action.payload;
-      if (action.payload) {
-        state.isAuthenticated = false;
-      }
     },
-    clearCredentials(state) {
-      state.user = null;
-      state.isAuthenticated = false;
+
+    /**
+     * Clears all ephemeral authentication state back to initial values.
+     * @param state Current slice state
+     */
+    resetAuthState(state) {
+      state.redirectAfterLogin = null;
       state.sessionExpired = false;
     },
   },
 });
 
-export const { setCredentials, setSessionExpired, clearCredentials } = authSlice.actions;
+export const { setRedirectAfterLogin, setSessionExpired, resetAuthState } = authSlice.actions;
 export default authSlice.reducer;
-
