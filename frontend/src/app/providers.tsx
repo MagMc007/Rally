@@ -1,0 +1,33 @@
+'use client';
+
+import React, { useEffect } from 'react';
+import { Provider } from 'react-redux';
+import { setupListeners } from '@reduxjs/toolkit/query';
+import { Toaster } from 'sonner';
+import { store } from '@/store';
+
+export function Providers({ children }: { children: React.ReactNode }) {
+  useEffect(() => {
+    return setupListeners(store.dispatch);
+  }, []);
+
+  return (
+    <Provider store={store}>
+      {children}
+      <Toaster
+        theme="dark"
+        position="top-right"
+        richColors
+        closeButton
+        toastOptions={{
+          style: {
+            background: 'var(--surface)',
+            border: '1px solid var(--line)',
+            color: 'var(--fg)',
+          },
+        }}
+      />
+    </Provider>
+  );
+}
+

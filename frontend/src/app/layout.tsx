@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Archivo, Instrument_Sans, DM_Mono } from "next/font/google";
+import { Providers } from "./providers";
 import "./globals.css";
 
 const fontDisplay = Archivo({
@@ -39,7 +40,7 @@ export default function RootLayout({
       className={`${fontDisplay.variable} ${fontBody.variable} ${fontMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-[var(--bg)] text-[var(--fg)] font-[family-name:var(--font-body)]">
-        {children}
+        <Providers>{children}</Providers>
       </body>
     </html>
   );
