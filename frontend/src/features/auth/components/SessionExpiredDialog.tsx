@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { useRouter, usePathname, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { setSessionExpired, setRedirectAfterLogin } from '@/store/slices/authSlice';
 import {
@@ -24,14 +24,17 @@ import { AlertCircle, LogIn } from 'lucide-react';
  */
 export function SessionExpiredDialog(): React.ReactElement {
   const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
   const dispatch = useAppDispatch();
   const sessionExpired = useAppSelector((state) => state.auth.sessionExpired);
 
+  /**
+   * Captures the active browser path and navigates to the login screen.
+   */
   const handleSignIn = () => {
-    const currentQuery = searchParams.toString();
-    const currentPath = currentQuery ? `${pathname}?${currentQuery}` : pathname;
+    let currentPath = '/';
+    if (typeof window !== 'undefined') {
+      currentPath = `${window.location.pathname}${window.location.search}`;
+    }
 
     dispatch(setRedirectAfterLogin(currentPath));
     dispatch(setSessionExpired(false));
@@ -62,7 +65,7 @@ export function SessionExpiredDialog(): React.ReactElement {
             type="button"
             variant="default"
             onClick={handleSignIn}
-            className="w-full font-mono text-xs uppercase tracking-wider flex items-center justify-center gap-2"
+            className="w-full font-mono text-xs uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer"
           >
             <LogIn size={14} />
             <span>Sign In to Continue</span>
@@ -72,4 +75,3 @@ export function SessionExpiredDialog(): React.ReactElement {
     </Dialog>
   );
 }
-

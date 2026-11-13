@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, Suspense } from 'react';
 import { Provider } from 'react-redux';
 import { setupListeners } from '@reduxjs/toolkit/query';
 import { Toaster } from 'sonner';
@@ -15,7 +15,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <Provider store={store}>
       {children}
-      <SessionExpiredDialog />
+      <Suspense fallback={null}>
+        <SessionExpiredDialog />
+      </Suspense>
       <Toaster
         theme="dark"
         position="top-right"
