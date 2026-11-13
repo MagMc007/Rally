@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils/cn';
 import type { ApiError } from '@/types/api';
 
 export interface ErrorStateProps extends React.HTMLAttributes<HTMLDivElement> {
-  error?: ApiError | Error | string | null;
+  error?: ApiError | Error | string | { message?: string; code?: string; status?: number } | null | unknown;
   title?: string;
   onRetry?: () => void;
   isRetrying?: boolean;
@@ -25,11 +25,12 @@ export function ErrorState({
   if (typeof error === 'string') {
     message = error;
   } else if (error && typeof error === 'object') {
-    if ('message' in error && error.message) {
-      message = error.message;
+    const errObj = error as Record<string, unknown>;
+    if (typeof errObj.message === 'string' && errObj.message) {
+      message = errObj.message;
     }
-    if ('code' in error && error.code) {
-      code = String(error.code);
+    if (errObj.code !== undefined && errObj.code !== null) {
+      code = String(errObj.code);
     }
   }
 
@@ -72,4 +73,3 @@ export function ErrorState({
     </div>
   );
 }
-
