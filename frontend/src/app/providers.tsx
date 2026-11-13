@@ -5,6 +5,7 @@ import { Provider } from 'react-redux';
 import { setupListeners } from '@reduxjs/toolkit/query';
 import { Toaster } from 'sonner';
 import { store } from '@/store';
+import { SessionExpiredDialog } from '@/features/auth';
 
 export function Providers({ children }: { children: React.ReactNode }) {
   useEffect(() => {
@@ -14,6 +15,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <Provider store={store}>
       {children}
+      <SessionExpiredDialog />
       <Toaster
         theme="dark"
         position="top-right"
