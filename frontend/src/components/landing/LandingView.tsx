@@ -109,7 +109,7 @@ export function LandingView(): React.ReactElement {
   const qrPathD = generateQrPath();
 
   return (
-    <div className="landing-root">
+    <>
       {/* HERO SECTION */}
       <div className="landing-hero-wrap">
         <section className="wrap hero" aria-labelledby="rally-title">
@@ -231,7 +231,7 @@ export function LandingView(): React.ReactElement {
                   </div>
                 </div>
 
-                <div className="checkout-card-col">
+                <div>
                   <div className="checkout-card" aria-label="Sample checkout reservation">
                     <div className="checkout-card-top">
                       <span className="chip">Sample checkout</span>
@@ -611,7 +611,7 @@ export function LandingView(): React.ReactElement {
           <span>By <a href="https://merga.me" target="_blank">Mag</a> © 2026 Rally</span>
         </div>
       </footer>
-    </div>
+    </>
   );
 }
 

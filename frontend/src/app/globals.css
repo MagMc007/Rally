@@ -136,7 +136,6 @@
 
 html {
   scroll-behavior: smooth;
-  overflow-x: hidden;
 }
 
 body {
@@ -149,7 +148,6 @@ body {
   -webkit-font-smoothing: antialiased;
   margin: 0;
   padding: 0;
-  overflow-x: hidden;
   transition: background-color 0.35s ease, border-color 0.35s ease, color 0.35s ease;
 }
 
@@ -416,19 +414,23 @@ a {
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
-  animation: mobileNavSlide 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: mobileNavDropIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 [data-theme="light"] .mobile-nav-drawer {
   background: #ffffff;
 }
 
-@keyframes mobileNavSlide {
-  from {
+@keyframes mobileNavDropIn {
+  0% {
     opacity: 0;
-    transform: translateY(-8px);
+    transform: translateY(-20px);
   }
-  to {
+  65% {
+    opacity: 1;
+    transform: translateY(6px);
+  }
+  100% {
     opacity: 1;
     transform: translateY(0);
   }
@@ -484,18 +486,26 @@ a {
   border-radius: 999px;
   background: var(--fg);
   color: var(--bg);
+  border: 1px solid var(--fg);
   font-family: var(--font-mono);
-  font-size: 0.85rem;
-  font-weight: 700;
+  font-size: 0.82rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   text-decoration: none;
-  transition: transform 0.15s ease, opacity 0.15s ease;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+  cursor: pointer;
+}
+
+.mobile-nav-pill:hover,
+.mobile-nav-pill:focus-visible {
+  background: var(--rainbow);
+  color: var(--on-rainbow);
+  border-color: transparent;
 }
 
 .mobile-nav-pill:active {
   transform: scale(0.98);
-  opacity: 0.9;
 }
 
 .mobile-nav-backdrop {
@@ -506,7 +516,7 @@ a {
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   z-index: 45;
-  animation: fadeInBackdrop 0.2s ease forwards;
+  animation: fadeInBackdrop 0.25s ease forwards;
 }
 
 @keyframes fadeInBackdrop {
@@ -547,11 +557,6 @@ a {
 }
 ::view-transition-new(root) {
   z-index: 2;
-}
-
-.landing-root {
-  width: 100%;
-  overflow-x: hidden;
 }
 
 /* ---------- Hero Section (Exact Draft Styling) ---------- */
@@ -719,10 +724,6 @@ a {
   grid-template-columns: minmax(0, 1fr);
   gap: 3.5rem;
   align-items: start;
-}
-
-.split > * {
-  min-width: 0;
 }
 
 @media (min-width: 920px) {
@@ -1010,48 +1011,25 @@ a {
   flex: none;
 }
 
-/* Container Column for Checkout Card */
-.checkout-card-col {
-  width: 100%;
-  min-width: 0;
-  display: flex;
-  justify-content: center;
-}
-
-@media (min-width: 920px) {
-  .checkout-card-col {
-    justify-content: flex-end;
-  }
-}
-
 /* Sample Checkout Card */
 .checkout-card {
   width: 100%;
   max-width: 440px;
   margin-inline: auto;
-  box-sizing: border-box;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 22px;
-  padding: clamp(1rem, 3.5vw, 1.75rem);
+  padding: clamp(1.4rem, 3vw, 1.9rem);
   display: grid;
-  gap: 1.25rem;
+  gap: 1.35rem;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
-  min-width: 0;
-  overflow: hidden;
-}
-
-.checkout-card * {
-  min-width: 0;
-  box-sizing: border-box;
 }
 
 .checkout-card-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
-  flex-wrap: wrap;
+  gap: 0.75rem;
 }
 
 .held-status-pill {
@@ -1076,6 +1054,7 @@ a {
   border-radius: 50%;
   background: var(--good);
   animation: pulseDot 2s ease-in-out infinite;
+  flex: none;
 }
 
 @keyframes pulseDot {
@@ -1087,26 +1066,23 @@ a {
   font-family: var(--font-display);
   font-weight: 800;
   font-stretch: 108%;
-  font-size: clamp(1rem, 3.2vw, 1.25rem);
-  line-height: 1.18;
+  font-size: 1.25rem;
+  line-height: 1.15;
   letter-spacing: -0.01em;
   margin: 0;
   text-transform: uppercase;
-  overflow-wrap: break-word;
-  word-break: break-word;
 }
 
 .checkout-timer-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem 1rem;
-  padding: clamp(0.75rem, 2vw, 1.15rem);
+  gap: 1.25rem;
+  padding: 1rem 1.15rem;
   border-radius: 14px;
   background: var(--bg);
   border: 1px solid var(--line);
   margin-top: 0.75rem;
-  min-width: 0;
 }
 
 .timer-display-box {
@@ -1157,14 +1133,13 @@ a {
 
 .timer-caption {
   font-family: var(--font-mono);
-  font-size: 0.62rem;
-  letter-spacing: 0.06em;
+  font-size: 0.64rem;
+  letter-spacing: 0.08em;
   color: var(--muted);
   text-transform: uppercase;
-  overflow-wrap: break-word;
-  word-break: break-word;
-  white-space: normal;
-  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .checkout-price-breakdown {
@@ -1192,8 +1167,8 @@ a {
 
 .checkout-card-foot {
   font-family: var(--font-mono);
-  font-size: clamp(0.62rem, 1.8vw, 0.7rem);
-  letter-spacing: 0.06em;
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--muted);
   display: flex;
@@ -1201,17 +1176,13 @@ a {
   justify-content: center;
   gap: 0.5rem;
   text-align: center;
-  overflow-wrap: break-word;
-  word-break: break-word;
-  line-height: 1.4;
 }
 
-@media (max-width: 919px) {
+@media (max-width: 480px) {
   .checkout-card {
-    padding: clamp(0.95rem, 3.5vw, 1.35rem);
+    padding: 1.25rem 1rem;
     border-radius: 18px;
     gap: 1rem;
-    max-width: 100%;
   }
 
   .checkout-timer-row {
@@ -1230,23 +1201,11 @@ a {
   }
 
   .timer-val {
-    font-size: clamp(1.4rem, 4.5vw, 1.7rem);
+    font-size: 1.5rem;
   }
 
   .timer-gauge-box {
     width: 100%;
-  }
-
-  .timer-caption {
-    font-size: 0.6rem;
-  }
-
-  .checkout-price-breakdown {
-    font-size: clamp(0.82rem, 2.5vw, 0.88rem);
-  }
-
-  .checkout-card-foot {
-    font-size: clamp(0.6rem, 1.8vw, 0.66rem);
   }
 }
 

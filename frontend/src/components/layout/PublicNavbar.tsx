@@ -355,7 +355,7 @@ export function PublicNavbar(): React.ReactElement {
                 href={ROUTES.SIGNUP}
                 onClick={() => setMobileMenuOpen(false)}
               >
-                Get started →
+                Get started
               </Link>
             </div>
           </div>
