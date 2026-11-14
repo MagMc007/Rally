@@ -4,7 +4,6 @@ import {
   type FetchArgs,
 } from '@reduxjs/toolkit/query';
 import { parseApiError } from './errors';
-import { setSessionExpired } from '@/store/slices/authSlice';
 import type { ApiError } from '@/types/api';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
@@ -80,9 +79,8 @@ export const baseQueryWithReauth: BaseQueryFn<
       if (refreshed) {
         // Retry original query after successful refresh
         result = await rawBaseQuery(args, api, extraOptions);
-      } else {
-        api.dispatch(setSessionExpired(true));
       }
+      // If refresh fails, user remains unauthenticated without disruptive modal cards
     }
 
     if (result.error) {
