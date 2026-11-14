@@ -188,10 +188,11 @@ export function PublicNavbar(): React.ReactElement {
   const handleLogout = async () => {
     try {
       await logout().unwrap();
+    } catch {
+      // Local state resets automatically via onQueryStarted finally
+    } finally {
       router.push(ROUTES.HOME);
       router.refresh();
-    } catch {
-      // Local state resets automatically via onQueryStarted
     }
   };
 

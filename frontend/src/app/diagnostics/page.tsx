@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useSyncExternalStore } from 'react';
 import { Activity, Database, Server, RefreshCw, CheckCircle2 } from 'lucide-react';
 import { useGetHealthQuery } from '@/lib/api/healthApi';
 import { StatusBadge } from '@/components/shared/StatusBadge';
@@ -10,8 +10,18 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { formatDate } from '@/lib/utils/date';
 
+const emptySubscribe = () => () => {};
+
 export default function DiagnosticsPage() {
-  const { data, error, isLoading, isFetching, refetch } = useGetHealthQuery();
+  const isClient = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+
+  const { data, error, isLoading, isFetching, refetch } = useGetHealthQuery(undefined, {
+    skip: !isClient,
+  });
 
   const isHealthy = data?.status === 'ok' || data?.status === 'healthy';
   const dbStatus =

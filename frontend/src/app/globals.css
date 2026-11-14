@@ -404,7 +404,7 @@ a {
   padding-bottom: clamp(3.5rem, 7vw, 6rem);
   background-image:
     linear-gradient(to bottom, rgba(10, 10, 15, 0.25) 0%, rgba(10, 10, 15, 0.02) 20%, rgba(10, 10, 15, 0.1) 65%, var(--bg) 95%, var(--bg) 100%),
-    url('/assets/aistudio/download__1__662f00e5.jpg');
+    url('/assets/aistudio/landing.jpg');
   background-size: cover;
   background-position: center 40%;
   background-repeat: no-repeat;
@@ -413,7 +413,7 @@ a {
 [data-theme="light"] .landing-hero-wrap {
   background-image:
     linear-gradient(to bottom, rgba(248, 248, 246, 0.25) 0%, rgba(248, 248, 246, 0.04) 20%, rgba(248, 248, 246, 0.18) 65%, var(--bg) 95%, var(--bg) 100%),
-    url('/assets/aistudio/download__1__662f00e5.jpg');
+    url('/assets/aistudio/landing.jpg');
   background-size: cover;
   background-position: center 40%;
   background-repeat: no-repeat;

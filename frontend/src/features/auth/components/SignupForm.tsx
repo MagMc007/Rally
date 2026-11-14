@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { AuthSplitView } from './AuthSplitView';
 
 /**
@@ -9,5 +10,9 @@ import { AuthSplitView } from './AuthSplitView';
  * @returns {React.ReactElement} Signup split view
  */
 export function SignupForm(): React.ReactElement {
-  return <AuthSplitView initialMode="signup" />;
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const key = `${pathname}?${searchParams.toString()}`;
+
+  return <AuthSplitView key={key} initialMode="signup" />;
 }

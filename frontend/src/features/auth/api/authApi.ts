@@ -71,6 +71,7 @@ export const authApi = baseApi.injectEndpoints({
         } catch {
           // Reset client state even if network call encounters an issue
         } finally {
+          dispatch(authApi.util.updateQueryData('getMe', undefined, () => null as unknown as AuthUser));
           dispatch(baseApi.util.resetApiState());
           dispatch(resetAuthState());
         }

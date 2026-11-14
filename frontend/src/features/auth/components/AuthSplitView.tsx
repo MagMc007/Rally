@@ -6,8 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Eye, EyeOff, Sun, Moon, CheckCircle2, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { LogoMark } from '@/components/layout/LogoMark';
-import { useLoginMutation, useSignupMutation, useLogoutMutation } from '../api/authApi';
-import { useSession } from '../hooks/useSession';
+import { useLoginMutation, useSignupMutation } from '../api/authApi';
 import { getSafeRedirectUrl } from '@/lib/utils/url';
 import { ROUTES } from '@/lib/constants/routes';
 
@@ -53,11 +52,9 @@ function getPasswordStrength(pass: string): { score: number; label: string } {
 export function AuthSplitView({ initialMode }: AuthSplitViewProps): React.ReactElement {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { user } = useSession();
 
   const [login, { isLoading: isLoginLoading }] = useLoginMutation();
   const [signup, { isLoading: isSignupLoading }] = useSignupMutation();
-  const [logout] = useLogoutMutation();
 
   const [mode, setMode] = useState<'login' | 'signup'>(initialMode);
   const theme = useSyncExternalStore(subscribeToTheme, getThemeSnapshot, getServerSnapshot);
@@ -228,25 +225,6 @@ export function AuthSplitView({ initialMode }: AuthSplitViewProps): React.ReactE
     splashRafRef.current = requestAnimationFrame(animate);
   };
 
-  /**
-   * Pre-fills inputs with demo account credentials for rapid testing.
-   */
-  const handlePrefillDemo = (
-    demoEmail: string,
-    demoPass: string,
-    demoName?: string,
-    demoPhone?: string
-  ) => {
-    setEmail(demoEmail);
-    setPassword(demoPass);
-    if (demoName) {
-      setFullName(demoName);
-      setPasswordConfirm(demoPass);
-      setPhone(demoPhone || '+251 91 123 4567');
-    }
-    setErrorMessage(null);
-  };
-
   const strength = getPasswordStrength(password);
 
   // Field validation conditions
@@ -291,6 +269,7 @@ export function AuthSplitView({ initialMode }: AuthSplitViewProps): React.ReactE
       setSuccessMessage('Account created! Welcome to Rally.');
       toast.success('Account created successfully');
       setTimeout(() => {
+        setSuccessMessage(null);
         router.push(getTargetRedirect());
       }, 700);
     } catch (err: unknown) {
@@ -319,12 +298,13 @@ export function AuthSplitView({ initialMode }: AuthSplitViewProps): React.ReactE
     try {
       await login({
         email: email.trim().toLowerCase(),
-        password,
+        password: password.trim(),
       }).unwrap();
 
       setSuccessMessage('Welcome back! You are logged in.');
       toast.success('Signed in successfully');
       setTimeout(() => {
+        setSuccessMessage(null);
         router.push(getTargetRedirect());
       }, 500);
     } catch (err: unknown) {
@@ -394,23 +374,6 @@ export function AuthSplitView({ initialMode }: AuthSplitViewProps): React.ReactE
                 One account to go to events or host your own.
               </p>
 
-              {/* Current user session alert */}
-              {user && (
-                <div className="auth-session-pill">
-                  <CheckCircle2 size={16} className="text-emerald-400" />
-                  <span>
-                    Signed in as <strong>{user.name}</strong> ({user.email})
-                  </span>
-                  <button
-                    type="button"
-                    className="auth-session-logout"
-                    onClick={() => logout()}
-                  >
-                    Log out
-                  </button>
-                </div>
-              )}
-
               {/* General error / success alert */}
               {errorMessage && (
                 <div className="auth-msg-banner error" role="alert">
@@ -447,6 +410,7 @@ export function AuthSplitView({ initialMode }: AuthSplitViewProps): React.ReactE
                     </label>
                     <input
                       id="auth-fullName"
+                      name="fullName"
                       type="text"
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
@@ -468,6 +432,7 @@ export function AuthSplitView({ initialMode }: AuthSplitViewProps): React.ReactE
                     </label>
                     <input
                       id="auth-phone"
+                      name="phone"
                       type="tel"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
@@ -485,6 +450,7 @@ export function AuthSplitView({ initialMode }: AuthSplitViewProps): React.ReactE
                   </label>
                   <input
                     id="auth-email"
+                    name="email"
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
@@ -503,19 +469,11 @@ export function AuthSplitView({ initialMode }: AuthSplitViewProps): React.ReactE
                     <label className="auth-exact-label" htmlFor="auth-password">
                       PASSWORD
                     </label>
-                    {mode === 'login' && (
-                      <button
-                        type="button"
-                        className="auth-inline-link"
-                        onClick={() => setForgotSent(true)}
-                      >
-                        Forgot password?
-                      </button>
-                    )}
                   </div>
                   <div className="auth-input-wrapper">
                     <input
                       id="auth-password"
+                      name="password"
                       type={showPassword ? 'text' : 'password'}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
@@ -572,6 +530,7 @@ export function AuthSplitView({ initialMode }: AuthSplitViewProps): React.ReactE
                     <div className="auth-input-wrapper">
                       <input
                         id="auth-confirm"
+                        name="passwordConfirm"
                         type={showConfirmPassword ? 'text' : 'password'}
                         value={passwordConfirm}
                         onChange={(e) => setPasswordConfirm(e.target.value)}
@@ -650,7 +609,7 @@ export function AuthSplitView({ initialMode }: AuthSplitViewProps): React.ReactE
         {/* Right Column: Hero Photo & Punchy Statement */}
         <div
           className="auth-split-right"
-          style={{ backgroundImage: `url('/assets/aistudio/pic1_28e1669b.jpg')` }}
+          style={{ backgroundImage: `url('/assets/aistudio/auth.jpg')` }}
         >
           <div className="auth-photo-overlay">
             <div className="auth-photo-content">
