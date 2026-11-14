@@ -231,7 +231,7 @@ export function LandingView(): React.ReactElement {
                   </div>
                 </div>
 
-                <div>
+                <div className="checkout-card-col">
                   <div className="checkout-card" aria-label="Sample checkout reservation">
                     <div className="checkout-card-top">
                       <span className="chip">Sample checkout</span>

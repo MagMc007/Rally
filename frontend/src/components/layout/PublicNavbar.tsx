@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { LogoMark } from './LogoMark';
 import { useSession, useLogoutMutation } from '@/features/auth';
 import { ROUTES } from '@/lib/constants/routes';
-import { Sun, Moon } from 'lucide-react';
+import { Sun, Moon, Menu, X } from 'lucide-react';
 
 function subscribeToTheme(callback: () => void): () => void {
   window.addEventListener('storage', callback);
@@ -36,6 +36,7 @@ export function PublicNavbar(): React.ReactElement {
   const [logout] = useLogoutMutation();
 
   const [scrolled, setScrolled] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const theme = useSyncExternalStore(subscribeToTheme, getThemeSnapshot, getServerSnapshot);
 
   const themeBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -54,6 +55,37 @@ export function PublicNavbar(): React.ReactElement {
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
+
+  useEffect(() => {
+    const handleResize = () => {
+      if (window.innerWidth >= 760) {
+        setMobileMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMobileMenuOpen(false);
+      }
+    };
+
+    window.addEventListener('resize', handleResize);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (mobileMenuOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [mobileMenuOpen]);
 
   useEffect(() => {
     return () => {
@@ -198,9 +230,14 @@ export function PublicNavbar(): React.ReactElement {
 
   return (
     <>
-      <header className={`navbar-container ${scrolled ? 'scrolled' : ''}`}>
+      <header className={`navbar-container ${scrolled ? 'scrolled' : ''} ${mobileMenuOpen ? 'menu-open' : ''}`}>
         <div className="wrap nav">
-          <Link className="brand" href="/#top" aria-label="Rally home">
+          <Link
+            className="brand"
+            href="/#top"
+            aria-label="Rally home"
+            onClick={() => setMobileMenuOpen(false)}
+          >
             <LogoMark />
             Rally
           </Link>
@@ -235,7 +272,7 @@ export function PublicNavbar(): React.ReactElement {
                 </li>
               )}
             </ul>
-            <Link className="pill" href={ROUTES.SIGNUP}>
+            <Link className="pill nav-cta-desktop" href={ROUTES.SIGNUP}>
               Get started
             </Link>
             <button
@@ -252,9 +289,87 @@ export function PublicNavbar(): React.ReactElement {
                 <Moon size={18} strokeWidth={2.2} />
               )}
             </button>
+            <button
+              type="button"
+              className="nav-mobile-toggle"
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={mobileMenuOpen}
+            >
+              {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
+            </button>
           </div>
         </div>
+
+        {/* Mobile Navigation Drawer */}
+        {mobileMenuOpen && (
+          <div
+            className="mobile-nav-drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Mobile navigation"
+          >
+            <ul className="mobile-nav-links">
+              <li>
+                <a href="#attendees" onClick={() => setMobileMenuOpen(false)}>
+                  For attendees
+                </a>
+              </li>
+              <li>
+                <a href="#organizers" onClick={() => setMobileMenuOpen(false)}>
+                  For organizers
+                </a>
+              </li>
+              <li>
+                <a href="#faq" onClick={() => setMobileMenuOpen(false)}>
+                  FAQ
+                </a>
+              </li>
+              {isAuthenticated && user ? (
+                <li className="mobile-nav-user-item">
+                  <span className="user-greeting" title={user.email ?? undefined}>
+                    Signed in as {user.name ? user.name.split(' ')[0] : 'User'}
+                  </span>
+                  <button
+                    type="button"
+                    className="auth-link-btn"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      handleLogout();
+                    }}
+                  >
+                    Logout
+                  </button>
+                </li>
+              ) : (
+                <li>
+                  <Link href={ROUTES.LOGIN} onClick={() => setMobileMenuOpen(false)}>
+                    Log in
+                  </Link>
+                </li>
+              )}
+            </ul>
+            <div className="mobile-nav-action">
+              <Link
+                className="mobile-nav-pill"
+                href={ROUTES.SIGNUP}
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                Get started →
+              </Link>
+            </div>
+          </div>
+        )}
       </header>
+
+      {mobileMenuOpen && (
+        <div
+          className="mobile-nav-backdrop"
+          onClick={() => setMobileMenuOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
       <canvas ref={splashCanvasRef} className="water-splash-canvas" aria-hidden="true" />
     </>
   );
