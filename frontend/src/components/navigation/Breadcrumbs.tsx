@@ -50,7 +50,7 @@ const SEGMENT_LABEL_MAP: Record<string, string> = {
  * @param {string} segment URL pathname segment
  * @returns {string} Human-readable breadcrumb label
  */
-function formatSegmentLabel(segment: string): string {
+export function formatSegmentLabel(segment: string): string {
   const normalized = segment.toLowerCase();
   if (SEGMENT_LABEL_MAP[normalized]) {
     return SEGMENT_LABEL_MAP[normalized];
