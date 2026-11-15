@@ -20,9 +20,6 @@ export default function AttendeeLayout({
   return (
     <RequireAuth>
       <div className="min-h-screen flex flex-col bg-[var(--bg)] text-[var(--fg)] selection:bg-[var(--fg)] selection:text-[var(--bg)]">
-        <a href="#main-content" className="skip-to-content">
-          Skip to content
-        </a>
         <AttendeeNav />
         <main id="main-content" className="attendee-main-content">
           <div className="attendee-content-container">{children}</div>

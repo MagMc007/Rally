@@ -2425,28 +2425,6 @@ footer {
    Shell Layouts, Role Navigation, and Responsive Sidebars
    ========================================================================== */
 
-/* Skip to Content Accessibility Link */
-.skip-to-content {
-  position: absolute;
-  top: -100px;
-  left: 1rem;
-  z-index: 100;
-  padding: 0.5rem 1rem;
-  background: var(--fg);
-  color: var(--bg);
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  font-weight: 700;
-  border-radius: 9999px;
-  transition: top 0.2s ease;
-  text-decoration: none;
-}
-
-.skip-to-content:focus {
-  top: 1rem;
-  outline: 2px solid var(--fg);
-}
-
 /* Breadcrumbs Navigation */
 .breadcrumbs-wrap {
   display: flex;

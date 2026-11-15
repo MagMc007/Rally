@@ -49,10 +49,6 @@ export default function OrganizerLayout({
   return (
     <RequireRole allowedRoles={['ORGANIZER', 'ADMIN']}>
       <div className="organizer-root selection:bg-[var(--fg)] selection:text-[var(--bg)]">
-        <a href="#main-content" className="skip-to-content">
-          Skip to content
-        </a>
-
         {/* Top Navbar */}
         <header className="organizer-topbar">
           <div className="organizer-topbar-inner">
