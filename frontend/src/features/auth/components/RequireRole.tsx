@@ -17,15 +17,7 @@ export interface RequireRoleProps {
   fallback?: React.ReactNode;
 }
 
-/**
- * Role-based authorization guard checking permissions against user role.
- * Displays loading indicators during resolution, redirects unauthenticated visitors to login,
- * and renders an accessible 403 presentation if role privileges are insufficient.
- *
- * @param {RequireRoleProps} props Component properties
- * @returns {React.ReactElement | null} Authorized children, loading placeholder, or 403 fallback
- */
-export function RequireRole({
+function RequireRoleContent({
   allowedRoles,
   children,
   fallback,
@@ -94,5 +86,24 @@ export function RequireRole({
   }
 
   return <>{children}</>;
+}
+
+/**
+ * Role-based authorization guard checking permissions against user role.
+ * Displays loading indicators during resolution, redirects unauthenticated visitors to login,
+ * and renders an accessible 403 presentation if role privileges are insufficient.
+ * Suspense-bounded to ensure safe Next.js static prerendering when reading search parameters.
+ *
+ * @param {RequireRoleProps} props Component properties
+ * @returns {React.ReactElement | null} Authorized children, loading placeholder, or 403 fallback
+ */
+export function RequireRole(props: RequireRoleProps): React.ReactElement | null {
+  return (
+    <React.Suspense
+      fallback={props.fallback ?? <LoadingState message="Authorizing..." variant="fullscreen" />}
+    >
+      <RequireRoleContent {...props} />
+    </React.Suspense>
+  );
 }
 

@@ -2,9 +2,9 @@
 
 import React, { useState, useEffect, useRef, useSyncExternalStore } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { LogoMark } from './LogoMark';
-import { useSession, useLogoutMutation } from '@/features/auth';
+import { useSession } from '@/features/auth';
+import { UserMenu } from '@/components/navigation';
 import { ROUTES } from '@/lib/constants/routes';
 import { Sun, Moon, Menu, X } from 'lucide-react';
 
@@ -31,9 +31,7 @@ function getServerSnapshot(): 'dark' | 'light' {
  * @returns {React.ReactElement} Navigation header
  */
 export function PublicNavbar(): React.ReactElement {
-  const router = useRouter();
   const { user, isAuthenticated } = useSession();
-  const [logout] = useLogoutMutation();
 
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -214,20 +212,6 @@ export function PublicNavbar(): React.ReactElement {
     splashRafRef.current = requestAnimationFrame(animate);
   };
 
-  /**
-   * Handles user logout and navigates to the home view.
-   */
-  const handleLogout = async () => {
-    try {
-      await logout().unwrap();
-    } catch {
-      // Local state resets automatically via onQueryStarted finally
-    } finally {
-      router.push(ROUTES.HOME);
-      router.refresh();
-    }
-  };
-
   return (
     <>
       <header className={`navbar-container ${scrolled ? 'scrolled' : ''} ${mobileMenuOpen ? 'menu-open' : ''}`}>
@@ -244,37 +228,30 @@ export function PublicNavbar(): React.ReactElement {
           <div className="nav-right">
             <ul className="nav-links">
               <li>
-                <a href="#attendees">Attendees</a>
+                <Link href={ROUTES.EXPLORE}>Discover</Link>
               </li>
               <li>
-                <a href="#organizers">Organizers</a>
+                <Link href="/#attendees">Attendees</Link>
               </li>
               <li>
-                <a href="#faq">FAQ</a>
+                <Link href="/#organizers">Organizers</Link>
               </li>
-              {isAuthenticated && user ? (
-                <li className="user-nav-item">
-                  <span className="user-greeting" title={user.email ?? undefined}>
-                    {user.name ? user.name.split(' ')[0] : 'User'}
-                  </span>
-                  <button
-                    type="button"
-                    className="auth-link-btn"
-                    onClick={handleLogout}
-                    style={{ fontSize: '0.8rem' }}
-                  >
-                    Logout
-                  </button>
-                </li>
-              ) : (
+              <li>
+                <Link href="/#faq">FAQ</Link>
+              </li>
+              {!isAuthenticated && (
                 <li>
                   <Link href={ROUTES.LOGIN}>Log in</Link>
                 </li>
               )}
             </ul>
-            <Link className="pill nav-cta-desktop" href={ROUTES.SIGNUP}>
-              Get started
-            </Link>
+            {isAuthenticated && user ? (
+              <UserMenu />
+            ) : (
+              <Link className="pill nav-cta-desktop" href={ROUTES.SIGNUP}>
+                Get started
+              </Link>
+            )}
             <button
               ref={themeBtnRef}
               type="button"
@@ -311,35 +288,28 @@ export function PublicNavbar(): React.ReactElement {
           >
             <ul className="mobile-nav-links">
               <li>
-                <a href="#attendees" onClick={() => setMobileMenuOpen(false)}>
+                <Link href={ROUTES.EXPLORE} onClick={() => setMobileMenuOpen(false)}>
+                  Discover
+                </Link>
+              </li>
+              <li>
+                <Link href="/#attendees" onClick={() => setMobileMenuOpen(false)}>
                   For attendees
-                </a>
+                </Link>
               </li>
               <li>
-                <a href="#organizers" onClick={() => setMobileMenuOpen(false)}>
+                <Link href="/#organizers" onClick={() => setMobileMenuOpen(false)}>
                   For organizers
-                </a>
+                </Link>
               </li>
               <li>
-                <a href="#faq" onClick={() => setMobileMenuOpen(false)}>
+                <Link href="/#faq" onClick={() => setMobileMenuOpen(false)}>
                   FAQ
-                </a>
+                </Link>
               </li>
               {isAuthenticated && user ? (
-                <li className="mobile-nav-user-item">
-                  <span className="user-greeting" title={user.email ?? undefined}>
-                    Signed in as {user.name ? user.name.split(' ')[0] : 'User'}
-                  </span>
-                  <button
-                    type="button"
-                    className="auth-link-btn"
-                    onClick={() => {
-                      setMobileMenuOpen(false);
-                      handleLogout();
-                    }}
-                  >
-                    Logout
-                  </button>
+                <li className="mobile-nav-user-item pt-2 border-t border-[var(--line)]">
+                  <UserMenu />
                 </li>
               ) : (
                 <li>
@@ -349,15 +319,17 @@ export function PublicNavbar(): React.ReactElement {
                 </li>
               )}
             </ul>
-            <div className="mobile-nav-action">
-              <Link
-                className="mobile-nav-pill"
-                href={ROUTES.SIGNUP}
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                Get started
-              </Link>
-            </div>
+            {!isAuthenticated && (
+              <div className="mobile-nav-action">
+                <Link
+                  className="mobile-nav-pill"
+                  href={ROUTES.SIGNUP}
+                  onClick={() => setMobileMenuOpen(false)}
+                >
+                  Get started
+                </Link>
+              </div>
+            )}
           </div>
         )}
       </header>
