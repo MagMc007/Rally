@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { LogoMark } from '@/components/layout/LogoMark';
 import { ROUTES } from '@/lib/constants/routes';
 
 /**
@@ -596,21 +595,6 @@ export function LandingView(): React.ReactElement {
           </div>
         </section>
       </main>
-
-      {/* FOOTER */}
-      <footer>
-        <div className="wrap foot">
-          <button
-            type="button"
-            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-            className="brand flex items-center gap-2 font-display font-black cursor-pointer"
-          >
-            <LogoMark />
-            <span>Rally</span>
-          </button>
-          <span>By <a href="https://merga.me" target="_blank">Mag</a> © 2026 Rally</span>
-        </div>
-      </footer>
     </>
   );
 }

@@ -7,8 +7,7 @@ import { useAppDispatch } from '@/store/hooks';
 import { setRedirectAfterLogin } from '@/store/slices/authSlice';
 import { ROUTES } from '@/lib/constants/routes';
 import { LoadingState } from '@/components/shared/LoadingState';
-import { Button } from '@/components/ui/button';
-import { ShieldAlert, ArrowLeft } from 'lucide-react';
+import { ForbiddenState } from '@/components/shared/ForbiddenState';
 import type { UserRole } from '@/types/common';
 
 export interface RequireRoleProps {
@@ -17,15 +16,7 @@ export interface RequireRoleProps {
   fallback?: React.ReactNode;
 }
 
-/**
- * Role-based authorization guard checking permissions against user role.
- * Displays loading indicators during resolution, redirects unauthenticated visitors to login,
- * and renders an accessible 403 presentation if role privileges are insufficient.
- *
- * @param {RequireRoleProps} props Component properties
- * @returns {React.ReactElement | null} Authorized children, loading placeholder, or 403 fallback
- */
-export function RequireRole({
+function RequireRoleContent({
   allowedRoles,
   children,
   fallback,
@@ -62,37 +53,28 @@ export function RequireRole({
       return <>{fallback}</>;
     }
 
-    return (
-      <div className="min-h-[calc(100vh-8rem)] flex items-center justify-center p-4 sm:p-8">
-        <div className="w-full max-w-md bg-[var(--surface)] border border-[var(--line)] rounded-3xl p-6 sm:p-8 shadow-2xl text-center">
-          <div className="w-12 h-12 rounded-2xl bg-rose-500/10 text-rose-400 flex items-center justify-center mx-auto mb-4 border border-rose-500/20">
-            <ShieldAlert size={24} />
-          </div>
-          <span className="font-mono text-xs uppercase tracking-wider text-rose-400">
-            403 Forbidden
-          </span>
-          <h2 className="text-2xl font-extrabold font-display uppercase tracking-tight text-[var(--fg)] mt-1">
-            Access Restricted
-          </h2>
-          <p className="text-sm text-[var(--muted)] mt-2">
-            Your account does not possess the required permissions to view this section.
-          </p>
-          <div className="mt-6 flex flex-col gap-2">
-            <Button
-              type="button"
-              variant="default"
-              onClick={() => router.push(ROUTES.HOME)}
-              className="w-full font-mono text-xs uppercase tracking-wider flex items-center justify-center gap-2"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              <span>Return to Home</span>
-            </Button>
-          </div>
-        </div>
-      </div>
-    );
+    return <ForbiddenState />;
   }
 
   return <>{children}</>;
+}
+
+/**
+ * Role-based authorization guard checking permissions against user role.
+ * Displays loading indicators during resolution, redirects unauthenticated visitors to login,
+ * and renders an accessible 403 presentation if role privileges are insufficient.
+ * Suspense-bounded to ensure safe Next.js static prerendering when reading search parameters.
+ *
+ * @param {RequireRoleProps} props Component properties
+ * @returns {React.ReactElement | null} Authorized children, loading placeholder, or 403 fallback
+ */
+export function RequireRole(props: RequireRoleProps): React.ReactElement | null {
+  return (
+    <React.Suspense
+      fallback={props.fallback ?? <LoadingState message="Authorizing..." variant="fullscreen" />}
+    >
+      <RequireRoleContent {...props} />
+    </React.Suspense>
+  );
 }
 

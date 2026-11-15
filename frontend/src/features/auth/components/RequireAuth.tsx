@@ -13,15 +13,7 @@ export interface RequireAuthProps {
   fallback?: React.ReactNode;
 }
 
-/**
- * Route protection wrapper requiring an authenticated caller session.
- * Displays a loading placeholder while evaluating credentials and routes
- * unauthenticated visitors to login with return path persistence.
- *
- * @param {RequireAuthProps} props Component properties
- * @returns {React.ReactElement | null} Authenticated children or fallback placeholder
- */
-export function RequireAuth({ children, fallback }: RequireAuthProps): React.ReactElement | null {
+function RequireAuthContent({ children, fallback }: RequireAuthProps): React.ReactElement | null {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -48,5 +40,24 @@ export function RequireAuth({ children, fallback }: RequireAuthProps): React.Rea
   }
 
   return <>{children}</>;
+}
+
+/**
+ * Route protection wrapper requiring an authenticated caller session.
+ * Displays a loading placeholder while evaluating credentials and routes
+ * unauthenticated visitors to login with return path persistence.
+ * Suspense-bounded to ensure safe Next.js static prerendering when reading search parameters.
+ *
+ * @param {RequireAuthProps} props Component properties
+ * @returns {React.ReactElement | null} Authenticated children or fallback placeholder
+ */
+export function RequireAuth(props: RequireAuthProps): React.ReactElement | null {
+  return (
+    <React.Suspense
+      fallback={props.fallback ?? <LoadingState message="Checking session..." variant="fullscreen" />}
+    >
+      <RequireAuthContent {...props} />
+    </React.Suspense>
+  );
 }
 
