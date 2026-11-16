@@ -42,6 +42,8 @@ export interface Event {
   description: string | null;
   bannerUrl: string | null;
   category: EventCategory;
+  venue: string;
+  city: string;
   location: string;
   latitude: string | null;
   longitude: string | null;

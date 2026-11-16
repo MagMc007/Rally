@@ -21,6 +21,7 @@ import type { UserRole } from '@/types/common';
 export interface UserMenuProps {
   className?: string;
   align?: 'start' | 'center' | 'end';
+  compact?: boolean;
 }
 
 /**
@@ -69,7 +70,7 @@ function getInitials(name: string | null, email: string | null): string {
  * @param {UserMenuProps} props Component properties
  * @returns {React.ReactElement | null} Dropdown user menu or null if unauthenticated
  */
-export function UserMenu({ className, align = 'end' }: UserMenuProps): React.ReactElement | null {
+export function UserMenu({ className, align = 'end', compact = false }: UserMenuProps): React.ReactElement | null {
   const router = useRouter();
   const { user, role, isAuthenticated, isLoading } = useSession();
   const [logout, { isLoading: isLoggingOut }] = useLogoutMutation();
@@ -103,18 +104,26 @@ export function UserMenu({ className, align = 'end' }: UserMenuProps): React.Rea
         <button
           type="button"
           className={cn(
-            'flex items-center gap-2 px-3 py-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] hover:border-[var(--fg)] transition-all cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[var(--fg)]',
+            compact
+              ? 'attendee-avatar-btn'
+              : 'flex items-center gap-2 px-3 py-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] hover:border-[var(--fg)] transition-all cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[var(--fg)]',
             className
           )}
           aria-label="Open user navigation menu"
         >
-          <div className="w-6 h-6 rounded-full bg-[var(--fg)] text-[var(--bg)] font-bold text-xs flex items-center justify-center font-mono select-none">
-            {initials}
-          </div>
-          <span className="text-xs font-mono font-medium max-w-[120px] truncate hidden sm:inline text-[var(--fg)]">
-            {displayName}
-          </span>
-          <ChevronDown className="h-3 w-3 text-[var(--muted)]" />
+          {compact ? (
+            initials
+          ) : (
+            <>
+              <div className="w-6 h-6 rounded-full bg-[var(--fg)] text-[var(--bg)] font-bold text-xs flex items-center justify-center font-mono select-none">
+                {initials}
+              </div>
+              <span className="text-xs font-mono font-medium max-w-[120px] truncate hidden sm:inline text-[var(--fg)]">
+                {displayName}
+              </span>
+              <ChevronDown className="h-3 w-3 text-[var(--muted)]" />
+            </>
+          )}
         </button>
       </DropdownMenuTrigger>
 

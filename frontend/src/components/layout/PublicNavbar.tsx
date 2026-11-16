@@ -2,9 +2,10 @@
 
 import React, { useState, useEffect, useRef, useSyncExternalStore } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { LogoMark } from './LogoMark';
 import { useSession } from '@/features/auth';
-import { UserMenu } from '@/components/navigation';
+import { UserMenu, AttendeeNav } from '@/components/navigation';
 import { ROUTES } from '@/lib/constants/routes';
 import { Sun, Moon, Menu, X } from 'lucide-react';
 
@@ -31,6 +32,7 @@ function getServerSnapshot(): 'dark' | 'light' {
  * @returns {React.ReactElement} Navigation header
  */
 export function PublicNavbar(): React.ReactElement {
+  const pathname = usePathname();
   const { user, isAuthenticated } = useSession();
 
   const [scrolled, setScrolled] = useState(false);
@@ -211,6 +213,10 @@ export function PublicNavbar(): React.ReactElement {
 
     splashRafRef.current = requestAnimationFrame(animate);
   };
+
+  if (pathname?.startsWith('/events')) {
+    return <AttendeeNav />;
+  }
 
   return (
     <>
