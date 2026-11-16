@@ -69,6 +69,7 @@ export function EventCard({ event }: EventCardProps): React.ReactElement {
 
   const gradient = getGradientTheme(event.category, event.id);
   const displayCategory = CATEGORY_DISPLAY_NAMES[event.category] || event.category;
+  const bannerUrl = event.bannerUrl || (event as { banner_url?: string | null }).banner_url;
 
   // Compute price tag
   let priceDisplay = 'Tickets Available';
@@ -93,18 +94,26 @@ export function EventCard({ event }: EventCardProps): React.ReactElement {
   return (
     <Link href={ROUTES.EVENT_DETAIL(event.id)} className="block no-underline">
       <div className="event-card-item">
-        {/* Visual Thumbnail with Gradient Orbs & Badges */}
+        {/* Visual Thumbnail with Banner Image or Gradient Orbs & Badges */}
         <div className="event-card-thumb">
-          {/* Glowing Radial Orbs Background */}
-          <div
-            className="event-card-orbs"
-            style={{
-              background: `radial-gradient(circle at 25% 45%, ${gradient.c1} 0%, transparent 60%),
-                           radial-gradient(circle at 75% 35%, ${gradient.c2} 0%, transparent 65%),
-                           radial-gradient(circle at 50% 85%, ${gradient.c3} 0%, transparent 70%),
-                           #0c0c14`,
-            }}
-          />
+          {bannerUrl ? (
+            <img
+              src={bannerUrl}
+              alt={event.title}
+              className="absolute inset-0 w-full h-full object-cover"
+              loading="lazy"
+            />
+          ) : (
+            <div
+              className="event-card-orbs"
+              style={{
+                background: `radial-gradient(circle at 25% 45%, ${gradient.c1} 0%, transparent 60%),
+                             radial-gradient(circle at 75% 35%, ${gradient.c2} 0%, transparent 65%),
+                             radial-gradient(circle at 50% 85%, ${gradient.c3} 0%, transparent 70%),
+                             #0c0c14`,
+              }}
+            />
+          )}
 
           {/* Category Chip Top-Left */}
           <span className="event-cat-chip">{displayCategory}</span>

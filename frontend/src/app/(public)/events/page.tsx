@@ -18,183 +18,6 @@ export interface EventsPageProps {
 }
 
 /**
- * Curated showcase events matching draft UI specifications for preview and fallback.
- */
-const SHOWCASE_EVENTS: (EventSummary & { isFeatured?: boolean; isFewLeft?: boolean })[] = [
-  {
-    id: 'addis-jazz-sessions',
-    organizerId: 'org-1',
-    title: 'ADDIS JAZZ SESSIONS',
-    description: 'An open-air night of Ethio-jazz, with two live sets under the lights.',
-    bannerUrl: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=1200&q=80',
-    category: 'MUSIC',
-    venue: 'Ghion Garden Stage',
-    city: 'Addis Ababa',
-    location: 'Ghion Garden Stage, Addis Ababa',
-    latitude: '9.0125',
-    longitude: '38.7610',
-    startAt: '2026-11-21T19:00:00Z',
-    endAt: '2026-11-21T23:00:00Z',
-    status: 'PUBLISHED',
-    moderationStatus: 'APPROVED',
-    createdAt: '2026-01-15T10:00:00Z',
-    isFeatured: true,
-    ticketTypesSummary: [
-      { id: 'tt-1', name: 'General', price: '500', available: 50 },
-      { id: 'tt-2', name: 'VIP', price: '1200', available: 20 },
-    ],
-  },
-  {
-    id: 'comedy-night-addis',
-    organizerId: 'org-2',
-    title: 'COMEDY NIGHT ADDIS',
-    description: "Addis Ababa's top stand-up comedians perform live for a two-hour uncensored showcase.",
-    bannerUrl: null,
-    category: 'ENTERTAINMENT',
-    venue: 'Ghion Hotel Hall',
-    city: 'Addis Ababa',
-    location: 'Ghion Hotel Hall, Addis Ababa',
-    latitude: '9.0120',
-    longitude: '38.7615',
-    startAt: '2026-11-27T20:00:00Z',
-    endAt: '2026-11-27T22:30:00Z',
-    status: 'PUBLISHED',
-    moderationStatus: 'APPROVED',
-    createdAt: '2026-01-16T10:00:00Z',
-    isFewLeft: true,
-    ticketTypesSummary: [
-      { id: 'tt-3', name: 'Standard', price: '500', available: 8 },
-    ],
-  },
-  {
-    id: 'design-week-addis',
-    organizerId: 'org-3',
-    title: 'DESIGN WEEK ADDIS',
-    description: 'A celebration of African industrial design, architecture, and contemporary crafts.',
-    bannerUrl: null,
-    category: 'ARTS',
-    venue: 'Hine Art School Gallery',
-    city: 'Addis Ababa',
-    location: 'Hine Art School Gallery, Addis Ababa',
-    latitude: '9.0300',
-    longitude: '38.7600',
-    startAt: '2026-11-28T10:00:00Z',
-    endAt: '2026-11-28T18:00:00Z',
-    status: 'PUBLISHED',
-    moderationStatus: 'APPROVED',
-    createdAt: '2026-01-17T10:00:00Z',
-    ticketTypesSummary: [
-      { id: 'tt-4', name: 'Free Pass', price: '0', available: 120 },
-    ],
-  },
-  {
-    id: 'entoto-sunrise-run-10k',
-    organizerId: 'org-4',
-    title: 'ENTOTO SUNRISE RUN 10K',
-    description: 'Breathtaking 10km morning run through the scenic trails of Entoto Park.',
-    bannerUrl: null,
-    category: 'SPORTS',
-    venue: 'Entoto Park',
-    city: 'Addis Ababa',
-    location: 'Entoto Park, Addis Ababa',
-    latitude: '9.0800',
-    longitude: '38.7650',
-    startAt: '2026-11-29T06:30:00Z',
-    endAt: '2026-11-29T10:00:00Z',
-    status: 'PUBLISHED',
-    moderationStatus: 'APPROVED',
-    createdAt: '2026-01-18T10:00:00Z',
-    ticketTypesSummary: [
-      { id: 'tt-5', name: 'Runner Entry', price: '300', available: 200 },
-    ],
-  },
-  {
-    id: 'meskel-square-night-market',
-    organizerId: 'org-5',
-    title: 'MESKEL SQUARE NIGHT MARKET',
-    description: 'Open-air cultural market with Ethiopian street food, local artisans, and acoustic music.',
-    bannerUrl: null,
-    category: 'COMMUNITY',
-    venue: 'Meskel Square',
-    city: 'Addis Ababa',
-    location: 'Meskel Square, Addis Ababa',
-    latitude: '9.0100',
-    longitude: '38.7630',
-    startAt: '2026-12-04T17:00:00Z',
-    endAt: '2026-12-04T22:00:00Z',
-    status: 'PUBLISHED',
-    moderationStatus: 'APPROVED',
-    createdAt: '2026-01-19T10:00:00Z',
-    ticketTypesSummary: [
-      { id: 'tt-6', name: 'Community Pass', price: '0', available: 300 },
-    ],
-  },
-  {
-    id: 'lalibela-film-night',
-    organizerId: 'org-6',
-    title: 'LALIBELA FILM NIGHT',
-    description: 'Screening of award-winning Ethiopian short films and independent documentaries.',
-    bannerUrl: null,
-    category: 'ARTS',
-    venue: 'National Theatre',
-    city: 'Addis Ababa',
-    location: 'National Theatre, Addis Ababa',
-    latitude: '9.0150',
-    longitude: '38.7500',
-    startAt: '2026-12-05T18:30:00Z',
-    endAt: '2026-12-05T21:30:00Z',
-    status: 'PUBLISHED',
-    moderationStatus: 'APPROVED',
-    createdAt: '2026-01-20T10:00:00Z',
-    ticketTypesSummary: [
-      { id: 'tt-7', name: 'Seat', price: '400', available: 80 },
-    ],
-  },
-  {
-    id: 'startup-habesha-summit',
-    organizerId: 'org-7',
-    title: 'STARTUP HABESHA SUMMIT',
-    description: 'Annual gathering of Ethiopian founders, investors, engineers, and tech innovators.',
-    bannerUrl: null,
-    category: 'TECHNOLOGY',
-    venue: 'Skylight Hotel',
-    city: 'Addis Ababa',
-    location: 'Skylight Hotel, Addis Ababa',
-    latitude: '8.9950',
-    longitude: '38.7880',
-    startAt: '2026-12-10T09:00:00Z',
-    endAt: '2026-12-10T17:00:00Z',
-    status: 'PUBLISHED',
-    moderationStatus: 'APPROVED',
-    createdAt: '2026-01-21T10:00:00Z',
-    ticketTypesSummary: [
-      { id: 'tt-8', name: 'Founder Pass', price: '1500', available: 45 },
-    ],
-  },
-  {
-    id: 'bahir-dar-lakeside-fest',
-    organizerId: 'org-8',
-    title: 'BAHIR DAR LAKESIDE FEST',
-    description: 'Lakeside music, boat rides, and cultural dance performances on Lake Tana.',
-    bannerUrl: null,
-    category: 'MUSIC',
-    venue: 'Lake Tana Shore',
-    city: 'Bahir Dar',
-    location: 'Lake Tana Shore, Bahir Dar',
-    latitude: '11.5900',
-    longitude: '37.3900',
-    startAt: '2026-12-12T16:00:00Z',
-    endAt: '2026-12-12T23:00:00Z',
-    status: 'PUBLISHED',
-    moderationStatus: 'APPROVED',
-    createdAt: '2026-01-22T10:00:00Z',
-    ticketTypesSummary: [
-      { id: 'tt-9', name: 'General Admission', price: '900', available: 100 },
-    ],
-  },
-];
-
-/**
  * Discovery catalog page strictly matching the draft and reference screenshot.
  * Displays "WHAT’S ON." hero header, search input, category pills, filter dropdowns,
  * prominent featured hero card, and 3-column glowing event cards grid.
@@ -252,38 +75,16 @@ export default async function EventsPage({
     events = [];
   }
 
-  // Use backend events when available, otherwise fall back to curated showcase events matching draft UI
-  let displayEvents = events.length > 0 ? events : SHOWCASE_EVENTS;
-
-  // Apply in-memory filters to showcase data if fallback is active
-  if (events.length === 0) {
-    if (category && category !== 'ALL') {
-      displayEvents = displayEvents.filter((e) => e.category === category);
-    }
-    if (city && city !== 'All cities') {
-      displayEvents = displayEvents.filter((e) => e.city.toLowerCase().includes(city.toLowerCase()));
-    }
-    if (search && search.trim()) {
-      const q = search.toLowerCase();
-      displayEvents = displayEvents.filter(
-        (e) =>
-          e.title.toLowerCase().includes(q) ||
-          e.venue.toLowerCase().includes(q) ||
-          e.city.toLowerCase().includes(q)
-      );
-    }
-  }
-
   const isDefaultView = (!category || category === 'ALL') && !search && (!page || page === '1');
   const featuredEvent =
-    isDefaultView && displayEvents.length > 0
-      ? displayEvents.find((e) => (e as { isFeatured?: boolean }).isFeatured) || displayEvents[0]
+    isDefaultView && events.length > 0
+      ? events.find((e) => (e as { isFeatured?: boolean }).isFeatured) || events[0]
       : null;
 
   // Grid displays events; when hero is active, hero event is promoted to hero card
   const gridEvents = featuredEvent
-    ? displayEvents.filter((e) => e.id !== featuredEvent.id)
-    : displayEvents;
+    ? events.filter((e) => e.id !== featuredEvent.id)
+    : events;
 
   return (
     <div className="attendee-page-body">
@@ -304,7 +105,7 @@ export default async function EventsPage({
         {featuredEvent && <FeaturedEventCard event={featuredEvent} />}
 
         {/* 3-Column Events Grid with uppercase count bar */}
-        <EventList events={gridEvents} totalCount={displayEvents.length} />
+        <EventList events={gridEvents} totalCount={events.length} />
 
         {/* Connected Pagination Controls */}
         {meta && meta.totalPages > 1 && <EventPagination meta={meta} />}
