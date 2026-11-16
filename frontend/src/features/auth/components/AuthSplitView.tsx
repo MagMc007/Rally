@@ -236,7 +236,10 @@ export function AuthSplitView({ initialMode }: AuthSplitViewProps): React.ReactE
 
   const getTargetRedirect = (): string => {
     const nextParam = searchParams.get('next');
-    return getSafeRedirectUrl(nextParam, ROUTES.HOME);
+    if (!nextParam || nextParam === ROUTES.HOME) {
+      return ROUTES.EXPLORE;
+    }
+    return getSafeRedirectUrl(nextParam, ROUTES.EXPLORE);
   };
 
   /**

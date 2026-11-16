@@ -1,12 +1,10 @@
 import React from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { ShieldCheck } from 'lucide-react';
 import { serverFetch } from '@/lib/api/server';
 import { EventHeader } from '@/features/events/components/EventHeader';
-import { OrganizerCard } from '@/features/events/components/OrganizerCard';
 import { TicketTierIsland } from '@/features/events/components/TicketTierIsland';
-import type { EventDetail } from '@/features/events/types';
+import type { EventDetail, TicketTypeTier } from '@/features/events/types';
 
 export interface EventDetailPageProps {
   params: Promise<{ eventId: string }>;
@@ -53,8 +51,10 @@ export async function generateMetadata({
 }
 
 /**
- * Server Component presenting the detailed event view, hero banner, logistical facts,
- * host projection, admission policies, and embedding the live Client Ticket Tier Island.
+ * Server Component presenting the detailed event view matching the draft UI.
+ * Displays widescreen cover imagery, logistical facts, split 2-column layout with
+ * About description, host attribution, and sticky live Ticket Tier Island.
+ * Note: Location card section is excluded as explicitly specified.
  *
  * @param {EventDetailPageProps} props Route parameters containing event UUID
  * @returns {Promise<React.ReactElement>} Event detail page view
@@ -77,48 +77,74 @@ export default async function EventDetailPage({
     notFound();
   }
 
+  const hostName = event.organizer?.name || 'Organizer';
+
+  const initialTiers: TicketTypeTier[] = (event.ticketTypesSummary || []).map((tts) => ({
+    id: tts.id,
+    eventId: event.id,
+    name: tts.name,
+    description: null,
+    price: tts.price,
+    quantity: tts.available,
+    soldQuantity: 0,
+    available: tts.available,
+    purchaseLimit: null,
+    createdAt: event.createdAt,
+    updatedAt: event.createdAt,
+  }));
+
+  const eventTags = (event as { tags?: string[] }).tags;
+
   return (
-    <div className="wrap py-6 sm:py-10">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Left Column: Event Hero, Logistics, Description, Policies (7 cols) */}
-        <div className="lg:col-span-7 space-y-6">
-          {/* Cover Hero Banner & Key Facts */}
-          <EventHeader event={event} />
+    <div className="attendee-page-body">
+      <div className="attendee-wrap">
+        {/* Back Link, Hero Banner & Metadata Strip */}
+        <EventHeader event={event} />
 
-          {/* About Event Description */}
-          <div className="p-6 rounded-3xl bg-[var(--surface)] border border-[var(--line)] space-y-4 shadow-sm">
-            <h2 className="text-lg font-bold font-display uppercase tracking-tight text-[var(--fg)]">
-              About This Event
-            </h2>
-            <div className="text-sm sm:text-base text-[var(--muted)] leading-relaxed whitespace-pre-line font-sans">
-              {event.description || 'No detailed event description provided by the organizer.'}
+        {/* Split Content & Sticky Tickets Card */}
+        <div className="event-details-split-layout">
+          {/* Left Column: About & Host Footnote (Location card excluded per requirements) */}
+          <div className="event-details-left-col">
+            <section className="event-section-block">
+              <h1 className="event-section-heading">ABOUT</h1>
+              <div className="event-desc-paragraphs">
+                {event.description ? (
+                  event.description.split('\n\n').map((para, idx) => (
+                    <p key={idx}>{para}</p>
+                  ))
+                ) : (
+                  <p>No description provided for this event.</p>
+                )}
+              </div>
+
+              {/* Tags if present */}
+              {Array.isArray(eventTags) && eventTags.length > 0 && (
+                <div className="event-pill-tags-list">
+                  {eventTags.map((tag) => (
+                    <span key={tag} className="event-tag-pill">
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            {/* Hosted by Footnote */}
+            <div className="event-host-footnote">
+              <span>Hosted by <strong>{hostName}</strong></span>
             </div>
-
-            {/* Public Organizer Projection */}
-            <OrganizerCard organizer={event.organizer} />
           </div>
 
-          {/* Admission & Ticketing Policies */}
-          <div className="p-6 rounded-3xl bg-[var(--surface)] border border-[var(--line)] space-y-3 shadow-sm">
-            <h3 className="text-base font-bold font-display uppercase tracking-tight text-[var(--fg)] flex items-center gap-2">
-              <ShieldCheck size={18} className="text-emerald-400" />
-              <span>Event Policies & Admission Rules</span>
-            </h3>
-            <ul className="space-y-2 text-xs sm:text-sm text-[var(--muted)] list-disc pl-5 leading-relaxed">
-              <li>Digital ticket QR code must be presented on your mobile device at the venue gate for check-in.</li>
-              <li>Reserved tickets are held for 10 minutes during checkout to ensure fair inventory distribution.</li>
-              <li>All confirmed ticket sales are non-refundable unless the event is officially cancelled by the organizer.</li>
-              <li>Admission is strictly subject to the event organizer’s venue safety and age guidelines.</li>
-            </ul>
+          {/* Right Column: Sticky Tickets Card */}
+          <div className="event-details-right-col">
+            <TicketTierIsland
+              eventId={event.id}
+              eventStatus={event.status}
+              initialTiers={initialTiers.length > 0 ? initialTiers : undefined}
+            />
           </div>
-        </div>
-
-        {/* Right Column: Live Ticket Tier Island (5 cols) */}
-        <div className="lg:col-span-5 sticky top-24 space-y-4">
-          <TicketTierIsland eventId={event.id} eventStatus={event.status} />
         </div>
       </div>
     </div>
   );
 }
-
