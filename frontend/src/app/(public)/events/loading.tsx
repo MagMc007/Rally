@@ -1,58 +1,60 @@
 import React from 'react';
 
 /**
- * Skeleton placeholder for event discovery catalog matching the neo-brutalist structure.
+ * Skeleton loading view for event discovery matching the screenshot layout.
  *
- * @returns {React.ReactElement} Loading skeleton view
+ * @returns {React.ReactElement} Loading skeleton placeholder
  */
 export default function EventsLoading(): React.ReactElement {
   return (
-    <div className="wrap py-8 sm:py-12">
-      {/* Page Header Skeleton */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8 pb-6 border-b border-[var(--line)]">
-        <div className="space-y-2">
-          <div className="h-3 w-40 bg-[var(--surface)] border border-[var(--line)] rounded-full animate-pulse" />
-          <div className="h-10 w-72 sm:w-96 bg-[var(--surface)] border border-[var(--line)] rounded-2xl animate-pulse" />
-          <div className="h-4 w-64 sm:w-80 bg-[var(--surface)] border border-[var(--line)] rounded-lg animate-pulse" />
-        </div>
+    <div className="attendee-page-body">
+      <div className="attendee-wrap">
+        {/* Header Block Skeleton */}
+      <div className="attendee-header-block space-y-2">
+        <div className="h-3 w-28 bg-[var(--surface)] border border-[var(--line)] rounded-full animate-pulse" />
+        <div className="h-12 w-64 bg-[var(--surface)] border border-[var(--line)] rounded-2xl animate-pulse" />
       </div>
 
-      {/* Filter Toolbar Skeleton */}
-      <div className="space-y-4 mb-8">
-        <div className="h-11 max-w-md bg-[var(--surface)] border border-[var(--line)] rounded-full animate-pulse" />
-        <div className="flex items-center gap-2 overflow-hidden">
-          {Array.from({ length: 7 }).map((_, i) => (
-            <div
-              key={i}
-              className="h-8 w-20 bg-[var(--surface)] border border-[var(--line)] rounded-full flex-shrink-0 animate-pulse"
-            />
-          ))}
-        </div>
-      </div>
+      {/* Search Bar Skeleton */}
+      <div className="h-12 w-full bg-[var(--surface)] border border-[var(--line)] rounded-full mb-5 animate-pulse" />
 
-      {/* Events Grid Skeleton */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {Array.from({ length: 6 }).map((_, index) => (
+      {/* Category Pills Skeleton */}
+      <div className="flex items-center gap-2 mb-5 overflow-hidden">
+        {Array.from({ length: 7 }).map((_, i) => (
           <div
-            key={index}
-            className="flex flex-col bg-[var(--surface)] border border-[var(--line)] rounded-3xl overflow-hidden animate-pulse shadow-md"
-          >
-            <div className="aspect-[16/9] w-full bg-[var(--band)]" />
-            <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
-              <div className="space-y-2">
-                <div className="h-5 w-3/4 bg-[var(--band)] rounded-md" />
-                <div className="h-3 w-full bg-[var(--band)] rounded-md" />
-                <div className="h-3 w-2/3 bg-[var(--band)] rounded-md" />
-              </div>
-              <div className="pt-4 border-t border-[var(--line)] flex items-center justify-between">
-                <div className="h-4 w-28 bg-[var(--band)] rounded-md" />
-                <div className="h-8 w-24 bg-[var(--band)] rounded-xl" />
-              </div>
+            key={i}
+            className="h-8 w-24 bg-[var(--surface)] border border-[var(--line)] rounded-full flex-shrink-0 animate-pulse"
+          />
+        ))}
+      </div>
+
+      {/* Dropdown Filters Grid Skeleton */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-8">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div key={i} className="space-y-1">
+            <div className="h-3 w-12 bg-[var(--surface)] rounded animate-pulse" />
+            <div className="h-10 w-full bg-[var(--surface)] border border-[var(--line)] rounded-lg animate-pulse" />
+          </div>
+        ))}
+      </div>
+
+      {/* Featured Card Skeleton */}
+      <div className="h-72 w-full bg-[var(--surface)] border border-[var(--line)] rounded-2xl mb-10 animate-pulse" />
+
+      {/* 3-Column Events Grid Skeleton */}
+      <div className="discovery-events-grid">
+        {Array.from({ length: 6 }).map((_, index) => (
+          <div key={index} className="event-card-item animate-pulse">
+            <div className="h-[200px] w-full bg-[var(--band)]" />
+            <div className="p-5 space-y-3">
+              <div className="h-5 w-3/4 bg-[var(--surface)] rounded-md" />
+              <div className="h-4 w-1/2 bg-[var(--surface)] rounded-md" />
+              <div className="pt-3 border-t border-[var(--line)] h-4 w-20 bg-[var(--surface)] rounded-md" />
             </div>
           </div>
         ))}
       </div>
     </div>
+  </div>
   );
 }
-

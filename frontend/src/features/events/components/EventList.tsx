@@ -1,59 +1,42 @@
 import React from 'react';
 import { Filter } from 'lucide-react';
-import { cn } from '@/lib/utils/cn';
 import { EventCard } from './EventCard';
 import type { EventSummary } from '../types/event.types';
 
-export interface EventListProps extends React.HTMLAttributes<HTMLDivElement> {
+export interface EventListProps {
   events: EventSummary[];
+  totalCount?: number;
   isLoading?: boolean;
   onClearFilters?: () => void;
+  showCountBar?: boolean;
 }
 
 /**
- * Skeleton placeholder for discovery event cards during loading transitions.
- */
-function EventCardSkeleton(): React.ReactElement {
-  return (
-    <div className="flex flex-col bg-[var(--surface)] border border-[var(--line)] rounded-3xl overflow-hidden animate-pulse">
-      <div className="aspect-[16/9] w-full bg-[var(--band)]" />
-      <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
-        <div className="space-y-2">
-          <div className="h-5 w-3/4 bg-[var(--band)] rounded-md" />
-          <div className="h-3 w-full bg-[var(--band)] rounded-md" />
-          <div className="h-3 w-2/3 bg-[var(--band)] rounded-md" />
-        </div>
-        <div className="pt-4 border-t border-[var(--line)] flex items-center justify-between">
-          <div className="h-4 w-24 bg-[var(--band)] rounded-md" />
-          <div className="h-8 w-24 bg-[var(--band)] rounded-xl" />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/**
- * Responsive 3-column event grid displaying event cards, skeleton loading states,
- * or empty state indicators when no events match the active search/filter criteria.
+ * 3-Column event grid strictly matching the Rally discovery design.
+ * Features the uppercase events count bar, glowing thumbnail cards, and empty state.
  *
- * @param {EventListProps} props Component properties containing events collection and state flags
- * @returns {React.ReactElement} Event grid layout component
+ * @param {EventListProps} props Component properties
+ * @returns {React.ReactElement} Event grid layout
  */
 export function EventList({
   events,
+  totalCount,
   isLoading = false,
   onClearFilters,
-  className,
-  ...props
+  showCountBar = true,
 }: EventListProps): React.ReactElement {
   if (isLoading) {
     return (
-      <div
-        className={cn('grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6', className)}
-        {...props}
-      >
+      <div className="discovery-events-grid">
         {Array.from({ length: 6 }).map((_, index) => (
-          <EventCardSkeleton key={index} />
+          <div key={index} className="event-card-item animate-pulse">
+            <div className="h-[200px] w-full bg-[var(--surface)]" />
+            <div className="p-5 space-y-3">
+              <div className="h-5 w-3/4 bg-[var(--surface)] rounded-md" />
+              <div className="h-4 w-1/2 bg-[var(--surface)] rounded-md" />
+              <div className="pt-3 border-t border-[var(--line)] h-4 w-20 bg-[var(--surface)] rounded-md" />
+            </div>
+          </div>
         ))}
       </div>
     );
@@ -61,13 +44,7 @@ export function EventList({
 
   if (events.length === 0) {
     return (
-      <div
-        className={cn(
-          'text-center py-20 border border-dashed border-[var(--line)] rounded-3xl p-8 bg-[var(--surface)]/30',
-          className
-        )}
-        {...props}
-      >
+      <div className="text-center py-20 border border-dashed border-[var(--line)] rounded-3xl p-8 bg-[var(--surface)]/20">
         <div className="w-12 h-12 rounded-full bg-[var(--surface)] border border-[var(--line)] flex items-center justify-center mx-auto mb-4 text-[var(--muted)]">
           <Filter size={20} />
         </div>
@@ -75,7 +52,7 @@ export function EventList({
           No events match your criteria
         </h3>
         <p className="text-sm text-[var(--muted)] max-w-md mx-auto mt-1 mb-6">
-          Try adjusting your search query, clearing filters, or browsing a different category.
+          Try adjusting your search query or selecting a different category filter.
         </p>
         {onClearFilters && (
           <button
@@ -91,14 +68,20 @@ export function EventList({
   }
 
   return (
-    <div
-      className={cn('grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6', className)}
-      {...props}
-    >
-      {events.map((event) => (
-        <EventCard key={event.id} event={event} />
-      ))}
+    <div>
+      {/* Events Count Section Header */}
+      {showCountBar && (
+        <div className="discovery-count-bar">
+          <span>{totalCount !== undefined ? totalCount : events.length} EVENTS</span>
+        </div>
+      )}
+
+      {/* 3-Column Events Grid */}
+      <div className="discovery-events-grid">
+        {events.map((event) => (
+          <EventCard key={event.id} event={event} />
+        ))}
+      </div>
     </div>
   );
 }
-

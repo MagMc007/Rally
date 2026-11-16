@@ -1,113 +1,152 @@
 import React from 'react';
 import Link from 'next/link';
-import { Calendar, MapPin, ArrowRight, User } from 'lucide-react';
+import { MapPin, Calendar } from 'lucide-react';
 import { ROUTES } from '@/lib/constants/routes';
-import { formatDate } from '@/lib/utils/date';
-import { cn } from '@/lib/utils/cn';
-import { Badge } from '@/components/ui/badge';
-import { StatusBadge } from '@/components/shared/StatusBadge';
-import { BannerImage } from '@/components/shared/BannerImage';
+import { formatDate, toZonedDate } from '@/lib/utils/date';
+import { format } from 'date-fns';
 import type { EventSummary } from '../types/event.types';
 
-export interface EventCardProps extends React.HTMLAttributes<HTMLDivElement> {
+export interface EventCardProps {
   event: EventSummary;
 }
 
+const CATEGORY_GRADIENTS: Record<string, { c1: string; c2: string; c3: string }> = {
+  COMEDY: { c1: '#ff4d4d', c2: '#ff9a2e', c3: '#8b1fff' },
+  ENTERTAINMENT: { c1: '#ff4d4d', c2: '#ff9a2e', c3: '#8b1fff' },
+  ARTS: { c1: '#ff3d8a', c2: '#ff9a2e', c3: '#6a5cff' },
+  SPORTS: { c1: '#1ed6a0', c2: '#22c3e6', c3: '#ffd21f' },
+  COMMUNITY: { c1: '#ffd21f', c2: '#ff9a2e', c3: '#ff4d4d' },
+  'FOOD & CULTURE': { c1: '#ffd21f', c2: '#ff9a2e', c3: '#ff4d4d' },
+  TECH: { c1: '#22c3e6', c2: '#3b7bff', c3: '#8b1fff' },
+  TECHNOLOGY: { c1: '#22c3e6', c2: '#3b7bff', c3: '#8b1fff' },
+  MUSIC: { c1: '#22c3e6', c2: '#ff3d8a', c3: '#ffd21f' },
+  CONCERT: { c1: '#ff2a85', c2: '#8b1fff', c3: '#ff9a2e' },
+  CONFERENCE: { c1: '#3b7bff', c2: '#6a5cff', c3: '#1ed6a0' },
+  WORKSHOP: { c1: '#ff9a2e', c2: '#ffd21f', c3: '#ff4d4d' },
+  BUSINESS: { c1: '#3b7bff', c2: '#22c3e6', c3: '#1ed6a0' },
+};
+
+const CATEGORY_DISPLAY_NAMES: Record<string, string> = {
+  ENTERTAINMENT: 'COMEDY',
+  COMMUNITY: 'FOOD & CULTURE',
+  TECHNOLOGY: 'TECH',
+};
+
 /**
- * Renders a discoverable event card matching the neo-brutalist visual style.
- * Displays banner imagery, categorization, Ethiopian date formatting, venue/city,
- * and navigation linking directly to the full event detail view.
+ * Returns gradient orb colors deterministically for an event.
+ *
+ * @param {string} category Event category
+ * @param {string} id Event unique identifier
+ * @returns {{ c1: string; c2: string; c3: string }} Hex color triplets
+ */
+function getGradientTheme(category: string, id: string): { c1: string; c2: string; c3: string } {
+  const normalized = category?.toUpperCase();
+  if (CATEGORY_GRADIENTS[normalized]) {
+    return CATEGORY_GRADIENTS[normalized];
+  }
+  const palettes = Object.values(CATEGORY_GRADIENTS);
+  const hash = id.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
+  return palettes[hash % palettes.length];
+}
+
+/**
+ * Event card item strictly implementing the draft UI and screenshot specifications.
+ * Features glowing colorful orb backgrounds, category pill chip, dual-line date badge,
+ * venue/city metadata, and transparent price tags.
  *
  * @param {EventCardProps} props Component properties containing event data
- * @returns {React.ReactElement} Clickable event card component
+ * @returns {React.ReactElement} Discoverable event card item
  */
-export function EventCard({ event, className, ...props }: EventCardProps): React.ReactElement {
-  const formattedDate = formatDate(event.startAt, 'MMM d, yyyy');
+export function EventCard({ event }: EventCardProps): React.ReactElement {
+  const zonedDate = toZonedDate(event.startAt);
+  const day = format(zonedDate, 'd');
+  const month = format(zonedDate, 'MMM').toUpperCase();
+  const dateFormatted = formatDate(event.startAt, 'EEE, d MMM yyyy').toUpperCase();
+  const timeFormatted = format(zonedDate, 'h:mm a').toUpperCase();
   const venueLocation = event.venue && event.city
     ? `${event.venue}, ${event.city}`
     : event.venue || event.city || event.location || 'Addis Ababa';
 
+  const gradient = getGradientTheme(event.category, event.id);
+  const displayCategory = CATEGORY_DISPLAY_NAMES[event.category] || event.category;
+
+  // Compute price tag
+  let priceDisplay = 'Tickets Available';
+  if (event.ticketTypesSummary && event.ticketTypesSummary.length > 0) {
+    const prices = event.ticketTypesSummary.map((t) => Number(t.price)).filter((p) => !isNaN(p));
+    if (prices.length > 0) {
+      const min = Math.min(...prices);
+      priceDisplay = min === 0 ? 'Free' : `From ETB ${min.toLocaleString()}`;
+    }
+  }
+
   const isClosed = event.status === 'CLOSED';
   const isCompleted = event.status === 'COMPLETED';
+  const isFewLeft =
+    (event as { isFewLeft?: boolean }).isFewLeft ||
+    Boolean(
+      event.ticketTypesSummary &&
+        event.ticketTypesSummary.length > 0 &&
+        event.ticketTypesSummary.some((t) => t.available > 0 && t.available <= 15)
+    );
 
   return (
-    <div
-      className={cn(
-        'group flex flex-col bg-[var(--surface)] border border-[var(--line)] rounded-3xl overflow-hidden cursor-pointer hover:border-[var(--fg)] transition-all duration-200 hover:-translate-y-1 shadow-md',
-        className
-      )}
-      {...props}
-    >
-      <Link href={ROUTES.EVENT_DETAIL(event.id)} className="flex flex-col flex-1">
-        {/* Poster / Cover Image */}
-        <div className="relative aspect-[16/9] w-full bg-[var(--band)] overflow-hidden">
-          <BannerImage
-            src={event.bannerUrl}
-            alt={event.title}
-            aspectRatio="auto"
-            className="w-full h-full rounded-none border-0 group-hover:scale-105 transition-transform duration-500"
+    <Link href={ROUTES.EVENT_DETAIL(event.id)} className="block no-underline">
+      <div className="event-card-item">
+        {/* Visual Thumbnail with Gradient Orbs & Badges */}
+        <div className="event-card-thumb">
+          {/* Glowing Radial Orbs Background */}
+          <div
+            className="event-card-orbs"
+            style={{
+              background: `radial-gradient(circle at 25% 45%, ${gradient.c1} 0%, transparent 60%),
+                           radial-gradient(circle at 75% 35%, ${gradient.c2} 0%, transparent 65%),
+                           radial-gradient(circle at 50% 85%, ${gradient.c3} 0%, transparent 70%),
+                           #0c0c14`,
+            }}
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent pointer-events-none" />
 
-          {/* Category Badge */}
-          <div className="absolute top-3 left-3 z-10">
-            <Badge variant="neutral" size="sm" className="bg-black/60 backdrop-blur-md text-white border-white/20">
-              {event.category}
-            </Badge>
+          {/* Category Chip Top-Left */}
+          <span className="event-cat-chip">{displayCategory}</span>
+
+          {/* Date Badge Top-Right */}
+          <div className="event-date-badge">
+            <span className="date-day">{day}</span>
+            <span className="date-month">{month}</span>
           </div>
+        </div>
 
-          {/* Status Badge (if not PUBLISHED) */}
-          {(isClosed || isCompleted) && (
-            <div className="absolute top-3 right-3 z-10">
-              <StatusBadge status={event.status} type="event" size="sm" />
-            </div>
-          )}
+        {/* Card Details Body */}
+        <div className="event-card-info">
+          <h3 className="event-card-title line-clamp-1">{event.title}</h3>
 
-          {/* Date and Location Banner Overlay */}
-          <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-white text-xs font-mono z-10">
-            <div className="flex items-center gap-1.5 bg-black/40 backdrop-blur-sm px-2 py-1 rounded-lg">
-              <Calendar size={13} className="text-emerald-400 flex-shrink-0" />
-              <span>{formattedDate}</span>
-            </div>
-            <div className="flex items-center gap-1 bg-black/40 backdrop-blur-sm px-2 py-1 rounded-lg max-w-[50%]">
-              <MapPin size={13} className="text-rose-400 flex-shrink-0" />
+          <div className="event-card-meta">
+            <div className="event-meta-line">
+              <MapPin size={14} className="meta-icon" />
               <span className="truncate">{venueLocation}</span>
             </div>
-          </div>
-        </div>
-
-        {/* Event Details Content */}
-        <div className="p-5 flex-1 flex flex-col justify-between">
-          <div>
-            <h3 className="text-xl font-extrabold font-display uppercase tracking-tight text-[var(--fg)] line-clamp-2 leading-tight group-hover:text-emerald-400 transition-colors">
-              {event.title}
-            </h3>
-            {event.description && (
-              <p className="text-xs text-[var(--muted)] line-clamp-2 mt-2 leading-relaxed">
-                {event.description}
-              </p>
-            )}
-          </div>
-
-          {/* Card Footer: Host & CTA */}
-          <div className="mt-6 pt-4 border-t border-[var(--line)] flex items-center justify-between gap-3">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <div className="w-5 h-5 rounded-full bg-[var(--band)] border border-[var(--line)] flex items-center justify-center flex-shrink-0 text-[var(--muted)]">
-                <User size={11} />
-              </div>
-              <span className="font-mono text-[11px] text-[var(--muted)] truncate">
-                {event.organizer?.name || 'Organizer'}
+            <div className="event-meta-line">
+              <Calendar size={14} className="meta-icon" />
+              <span>
+                {dateFormatted} · {timeFormatted}
               </span>
             </div>
+          </div>
 
-            <div className="px-3.5 py-2 rounded-xl bg-[var(--fg)] text-[var(--bg)] font-mono text-xs uppercase font-bold tracking-wider flex items-center gap-1.5 group-hover:bg-[var(--rainbow)] group-hover:text-[var(--on-rainbow)] transition-all flex-shrink-0">
-              <span>{isClosed ? 'Sold Out' : isCompleted ? 'Ended' : 'View Event'}</span>
-              <ArrowRight size={13} />
-            </div>
+          <div className="event-card-footer">
+            <span className="event-price-tag">{priceDisplay}</span>
+            {isClosed ? (
+              <span className="font-mono text-[10px] text-rose-400 uppercase font-bold">Sold Out</span>
+            ) : isCompleted ? (
+              <span className="font-mono text-[10px] text-[var(--muted)] uppercase">Ended</span>
+            ) : isFewLeft ? (
+              <span className="font-mono text-[10px] tracking-wider text-amber-500 uppercase font-bold">
+                FEW LEFT
+              </span>
+            ) : null}
           </div>
         </div>
-      </Link>
-    </div>
+      </div>
+    </Link>
   );
 }
-

@@ -1,191 +1,169 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Search, X, SlidersHorizontal, MapPin } from 'lucide-react';
-import { cn } from '@/lib/utils/cn';
-import { EVENT_CATEGORIES } from '@/lib/constants/categories';
+import React from 'react';
+import { Search } from 'lucide-react';
 import type { EventCategory } from '@/types/common';
 import { useEventFilters } from '../hooks/useEventFilters';
 
-export interface EventFiltersProps extends React.HTMLAttributes<HTMLDivElement> {
+export interface EventFiltersProps {
   searchInputValue?: string;
   selectedCategory?: EventCategory;
   selectedCity?: string;
-  hasActiveFilters?: boolean;
+  selectedWhen?: string;
+  selectedPrice?: string;
+  selectedSort?: string;
   onSearchChange?: (val: string) => void;
   onCategoryChange?: (category: EventCategory | 'ALL') => void;
-  onCityChange?: (city: string | undefined) => void;
-  onClearFilters?: () => void;
+  onCityChange?: (city: string) => void;
+  onWhenChange?: (when: string) => void;
+  onPriceChange?: (price: string) => void;
+  onSortChange?: (sort: string) => void;
 }
 
-const COMMON_CITIES = ['Addis Ababa', 'Hawassa', 'Bahir Dar', 'Adama', 'Bishoftu'];
+const CATEGORY_ITEMS: { label: string; value: EventCategory | 'ALL' }[] = [
+  { label: 'ALL', value: 'ALL' },
+  { label: 'MUSIC', value: 'MUSIC' },
+  { label: 'SPORTS', value: 'SPORTS' },
+  { label: 'FOOD & CULTURE', value: 'COMMUNITY' },
+  { label: 'TECH', value: 'TECHNOLOGY' },
+  { label: 'ARTS', value: 'ARTS' },
+  { label: 'COMEDY', value: 'ENTERTAINMENT' },
+];
 
 /**
- * Interactive filter toolbar providing debounced keyword search, category pills,
- * city location selection, and filter reset controls.
+ * Filter toolbar strictly matching the Rally discovery aesthetic.
+ * Renders full-width pill search, horizontal category pills, and 4 dropdown selectors.
  *
- * @param {EventFiltersProps} props Component properties or overrides
- * @returns {React.ReactElement} Filter toolbar component
+ * @param {EventFiltersProps} props Filter properties and callbacks
+ * @returns {React.ReactElement} Discovery filter toolbar
  */
 export function EventFilters({
   searchInputValue: propSearch,
   selectedCategory: propCategory,
   selectedCity: propCity,
-  hasActiveFilters: propHasActive,
+  selectedWhen: propWhen = 'Any date',
+  selectedPrice: propPrice = 'Any price',
+  selectedSort: propSort = 'Soonest',
   onSearchChange: propOnSearchChange,
   onCategoryChange: propOnCategoryChange,
   onCityChange: propOnCityChange,
-  onClearFilters: propOnClear,
-  className,
-  ...props
+  onWhenChange: propOnWhenChange,
+  onPriceChange: propOnPriceChange,
+  onSortChange: propOnSortChange,
 }: EventFiltersProps): React.ReactElement {
   const hookFilters = useEventFilters();
 
   const searchInputValue = propSearch !== undefined ? propSearch : hookFilters.searchInputValue;
   const selectedCategory = propCategory !== undefined ? propCategory : hookFilters.filters.category;
-  const selectedCity = propCity !== undefined ? propCity : hookFilters.filters.city;
-  const hasActiveFilters = propHasActive !== undefined ? propHasActive : hookFilters.hasActiveFilters;
+  const selectedCity = propCity !== undefined ? propCity : hookFilters.filters.city || 'All cities';
 
   const handleSearchChange = propOnSearchChange || hookFilters.setSearch;
   const handleCategoryChange = propOnCategoryChange || hookFilters.setCategory;
-  const handleCityChange = propOnCityChange || hookFilters.setCity;
-  const handleClear = propOnClear || hookFilters.clearFilters;
-
-  const [showLocationFilter, setShowLocationFilter] = useState(Boolean(selectedCity));
+  const handleCityChange = (city: string) => {
+    if (propOnCityChange) {
+      propOnCityChange(city);
+    } else {
+      hookFilters.setCity(city === 'All cities' ? undefined : city);
+    }
+  };
 
   return (
-    <div className={cn('space-y-4 mb-8', className)} {...props}>
-      {/* Primary Search & Category Row */}
-      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
-        {/* Keyword Search Input */}
-        <div className="relative flex-1 max-w-md">
-          <Search
-            size={16}
-            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--muted)] pointer-events-none"
-          />
-          <input
-            type="text"
-            value={searchInputValue}
-            onChange={(e) => handleSearchChange(e.target.value)}
-            placeholder="Search by event, artist, venue, or district..."
-            className="w-full pl-10 pr-9 py-2.5 rounded-full bg-[var(--surface)] border border-[var(--line)] text-sm text-[var(--fg)] placeholder:text-[var(--muted)] focus:outline-none focus:border-[var(--fg)] transition-colors shadow-sm"
-          />
-          {searchInputValue && (
-            <button
-              type="button"
-              onClick={() => handleSearchChange('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[var(--muted)] hover:text-[var(--fg)] transition-colors"
-              aria-label="Clear search input"
-            >
-              <X size={14} />
-            </button>
-          )}
-        </div>
-
-        {/* Secondary Filter Toggle & Clear Actions */}
-        <div className="flex items-center gap-2 self-start md:self-auto">
-          <button
-            type="button"
-            onClick={() => setShowLocationFilter((prev) => !prev)}
-            className={cn(
-              'px-3.5 py-2 rounded-full border text-xs font-mono uppercase tracking-wider flex items-center gap-1.5 transition-colors',
-              showLocationFilter || selectedCity
-                ? 'bg-[var(--fg)] text-[var(--bg)] border-[var(--fg)] font-bold'
-                : 'bg-[var(--surface)] border-[var(--line)] text-[var(--muted)] hover:text-[var(--fg)] hover:border-[var(--fg)]'
-            )}
-          >
-            <SlidersHorizontal size={13} />
-            <span>{selectedCity || 'City'}</span>
-          </button>
-
-          {hasActiveFilters && (
-            <button
-              type="button"
-              onClick={handleClear}
-              className="px-3.5 py-2 rounded-full bg-[var(--surface)] border border-[var(--line)] text-xs font-mono uppercase tracking-wider text-[var(--muted)] hover:text-[var(--fg)] hover:border-[var(--fg)] transition-colors flex items-center gap-1"
-            >
-              <X size={13} />
-              <span>Reset</span>
-            </button>
-          )}
-        </div>
+    <div className="discovery-filters-container">
+      {/* Search Bar */}
+      <div className="discovery-search-wrapper">
+        <Search size={18} className="discovery-search-icon" />
+        <input
+          type="text"
+          value={searchInputValue}
+          onChange={(e) => handleSearchChange(e.target.value)}
+          placeholder="Search events, venues, organizers"
+          className="discovery-search-input"
+        />
       </div>
 
-      {/* Horizontal Category Pill List */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
-        <button
-          type="button"
-          onClick={() => handleCategoryChange('ALL')}
-          className={cn(
-            'px-3.5 py-1.5 rounded-full text-xs font-mono uppercase tracking-wider whitespace-nowrap transition-all flex-shrink-0',
-            !selectedCategory
-              ? 'bg-[var(--fg)] text-[var(--bg)] font-bold shadow-sm'
-              : 'bg-[var(--surface)] border border-[var(--line)] text-[var(--muted)] hover:text-[var(--fg)] hover:border-[var(--fg)]'
-          )}
-        >
-          All
-        </button>
+      {/* Category Filter Pills */}
+      <div className="discovery-category-scroll">
+        {CATEGORY_ITEMS.map((cat) => {
+          const isActive =
+            cat.value === 'ALL'
+              ? !selectedCategory || selectedCategory === ('ALL' as unknown as EventCategory)
+              : selectedCategory === cat.value;
 
-        {EVENT_CATEGORIES.map((category) => {
-          const isSelected = selectedCategory === category.value;
           return (
             <button
-              key={category.value}
+              key={cat.label}
               type="button"
-              onClick={() => handleCategoryChange(isSelected ? 'ALL' : category.value)}
-              className={cn(
-                'px-3.5 py-1.5 rounded-full text-xs font-mono uppercase tracking-wider whitespace-nowrap transition-all flex-shrink-0',
-                isSelected
-                  ? 'bg-[var(--fg)] text-[var(--bg)] font-bold shadow-sm'
-                  : 'bg-[var(--surface)] border border-[var(--line)] text-[var(--muted)] hover:text-[var(--fg)] hover:border-[var(--fg)]'
-              )}
+              className={`discovery-cat-pill ${isActive ? 'active' : ''}`}
+              onClick={() => handleCategoryChange(cat.value)}
             >
-              {category.label}
+              {cat.label}
             </button>
           );
         })}
       </div>
 
-      {/* Expandable City Selection Bar */}
-      {showLocationFilter && (
-        <div className="flex items-center gap-2 pt-2 border-t border-[var(--line)] overflow-x-auto pb-1">
-          <div className="flex items-center gap-1 text-[var(--muted)] text-xs font-mono uppercase flex-shrink-0 mr-1">
-            <MapPin size={13} />
-            <span>City:</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => handleCityChange(undefined)}
-            className={cn(
-              'px-3 py-1 rounded-lg text-xs font-mono transition-colors flex-shrink-0',
-              !selectedCity
-                ? 'bg-[var(--fg)] text-[var(--bg)] font-bold'
-                : 'bg-[var(--surface)] border border-[var(--line)] text-[var(--muted)] hover:text-[var(--fg)]'
-            )}
+      {/* Secondary Filter Dropdowns */}
+      <div className="discovery-filters-grid">
+        <div className="discovery-filter-item">
+          <label htmlFor="filter-city">CITY</label>
+          <select
+            id="filter-city"
+            value={selectedCity}
+            onChange={(e) => handleCityChange(e.target.value)}
+            className="discovery-select"
           >
-            All Cities
-          </button>
-          {COMMON_CITIES.map((city) => {
-            const isCitySelected = selectedCity === city;
-            return (
-              <button
-                key={city}
-                type="button"
-                onClick={() => handleCityChange(isCitySelected ? undefined : city)}
-                className={cn(
-                  'px-3 py-1 rounded-lg text-xs font-mono transition-colors flex-shrink-0',
-                  isCitySelected
-                    ? 'bg-[var(--fg)] text-[var(--bg)] font-bold'
-                    : 'bg-[var(--surface)] border border-[var(--line)] text-[var(--muted)] hover:text-[var(--fg)]'
-                )}
-              >
-                {city}
-              </button>
-            );
-          })}
+            <option value="All cities">All cities</option>
+            <option value="Addis Ababa">Addis Ababa</option>
+            <option value="Hawassa">Hawassa</option>
+            <option value="Bahir Dar">Bahir Dar</option>
+            <option value="Adama">Adama</option>
+            <option value="Bishoftu">Bishoftu</option>
+          </select>
         </div>
-      )}
+
+        <div className="discovery-filter-item">
+          <label htmlFor="filter-when">WHEN</label>
+          <select
+            id="filter-when"
+            value={propWhen}
+            onChange={(e) => propOnWhenChange?.(e.target.value)}
+            className="discovery-select"
+          >
+            <option value="Any date">Any date</option>
+            <option value="This weekend">This weekend</option>
+            <option value="This month">This month</option>
+          </select>
+        </div>
+
+        <div className="discovery-filter-item">
+          <label htmlFor="filter-price">PRICE</label>
+          <select
+            id="filter-price"
+            value={propPrice}
+            onChange={(e) => propOnPriceChange?.(e.target.value)}
+            className="discovery-select"
+          >
+            <option value="Any price">Any price</option>
+            <option value="Free">Free</option>
+            <option value="Under ETB 1,000">Under ETB 1,000</option>
+            <option value="ETB 1,000+">ETB 1,000+</option>
+          </select>
+        </div>
+
+        <div className="discovery-filter-item">
+          <label htmlFor="filter-sort">SORT</label>
+          <select
+            id="filter-sort"
+            value={propSort}
+            onChange={(e) => propOnSortChange?.(e.target.value)}
+            className="discovery-select"
+          >
+            <option value="Soonest">Soonest</option>
+            <option value="Price: Low to High">Price: Low to High</option>
+            <option value="Price: High to Low">Price: High to Low</option>
+          </select>
+        </div>
+      </div>
     </div>
   );
 }
-

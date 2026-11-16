@@ -19,7 +19,7 @@ import { Sun, Moon, ArrowUpRight } from 'lucide-react';
  */
 export function AttendeeNav(): React.ReactElement {
   const pathname = usePathname();
-  const { role } = useSession();
+  const { role, isAuthenticated, user } = useSession();
   const { theme, toggleTheme } = useTheme();
 
   const isOrganizerAllowed = role === 'ORGANIZER' || role === 'ADMIN';
@@ -92,7 +92,18 @@ export function AttendeeNav(): React.ReactElement {
             )}
           </button>
 
-          <UserMenu align="end" />
+          {isAuthenticated && user ? (
+            <UserMenu align="end" compact />
+          ) : (
+            <Link
+              href={ROUTES.LOGIN}
+              className="attendee-avatar-btn"
+              title="Sign In"
+              aria-label="Sign In"
+            >
+              AK
+            </Link>
+          )}
         </div>
       </div>
     </header>
