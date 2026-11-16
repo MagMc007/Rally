@@ -10,6 +10,12 @@ export interface EventCardProps {
   event: EventSummary;
 }
 
+const CATEGORY_DISPLAY_MAP: Record<string, string> = {
+  ENTERTAINMENT: 'COMEDY',
+  COMMUNITY: 'FOOD & CULTURE',
+  TECHNOLOGY: 'TECH',
+};
+
 const CATEGORY_GRADIENTS: Record<string, { c1: string; c2: string; c3: string }> = {
   COMEDY: { c1: '#ff4d4d', c2: '#ff9a2e', c3: '#8b1fff' },
   ENTERTAINMENT: { c1: '#ff4d4d', c2: '#ff9a2e', c3: '#8b1fff' },
@@ -61,13 +67,20 @@ export function EventCard({ event }: EventCardProps): React.ReactElement {
     ? `${event.venue}, ${event.city}`
     : event.venue || event.city || event.location || 'Addis Ababa';
 
+  const rawCat = (event.category || '').toUpperCase();
+  const displayCategory = CATEGORY_DISPLAY_MAP[rawCat] || event.category;
   const gradient = getGradientTheme(event.category, event.id);
-  const displayCategory = event.category;
   const bannerUrl = event.bannerUrl || (event as { banner_url?: string | null }).banner_url;
 
   // Compute price tag
   let priceDisplay = 'Tickets Available';
-  if (event.ticketTypesSummary && event.ticketTypesSummary.length > 0) {
+  const customEvent = event as unknown as { priceDisplay?: string; minPrice?: number; isFewLeft?: boolean };
+  if (customEvent.priceDisplay) {
+    priceDisplay = customEvent.priceDisplay;
+  } else if (customEvent.minPrice !== undefined) {
+    const min = Number(customEvent.minPrice);
+    priceDisplay = min === 0 ? 'Free' : `From ETB ${min.toLocaleString()}`;
+  } else if (event.ticketTypesSummary && event.ticketTypesSummary.length > 0) {
     const prices = event.ticketTypesSummary.map((t) => Number(t.price)).filter((p) => !isNaN(p));
     if (prices.length > 0) {
       const min = Math.min(...prices);
@@ -78,7 +91,7 @@ export function EventCard({ event }: EventCardProps): React.ReactElement {
   const isClosed = event.status === 'CLOSED';
   const isCompleted = event.status === 'COMPLETED';
   const isFewLeft =
-    (event as { isFewLeft?: boolean }).isFewLeft ||
+    customEvent.isFewLeft ||
     Boolean(
       event.ticketTypesSummary &&
         event.ticketTypesSummary.length > 0 &&
@@ -89,14 +102,17 @@ export function EventCard({ event }: EventCardProps): React.ReactElement {
     <Link href={ROUTES.EVENT_DETAIL(event.id)} className="block no-underline">
       <div className="event-card-item">
         {/* Visual Thumbnail with Banner Image or Gradient Orbs & Badges */}
-        <div className="event-card-thumb">
+        <div className="event-card-thumb relative overflow-hidden">
           {bannerUrl ? (
-            <img
-              src={bannerUrl}
-              alt={event.title}
-              className="absolute inset-0 w-full h-full object-cover"
-              loading="lazy"
-            />
+            <>
+              <img
+                src={bannerUrl}
+                alt={event.title}
+                className="absolute inset-0 w-full h-full object-cover"
+                loading="lazy"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-black/30 pointer-events-none" />
+            </>
           ) : (
             <div
               className="event-card-orbs"
@@ -110,10 +126,10 @@ export function EventCard({ event }: EventCardProps): React.ReactElement {
           )}
 
           {/* Category Chip Top-Left */}
-          <span className="event-cat-chip">{displayCategory}</span>
+          <span className="event-cat-chip relative z-10">{displayCategory}</span>
 
           {/* Date Badge Top-Right */}
-          <div className="event-date-badge">
+          <div className="event-date-badge relative z-10">
             <span className="date-day">{day}</span>
             <span className="date-month">{month}</span>
           </div>

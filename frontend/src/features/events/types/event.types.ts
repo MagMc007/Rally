@@ -85,6 +85,9 @@ export interface EventListQuery {
   mine?: boolean;
   page?: number;
   limit?: number;
+  when?: string;
+  price?: string;
+  sort?: string;
 }
 
 /**

@@ -15,6 +15,9 @@ export interface UseEventFiltersReturn {
   setVenue: (venue: string | undefined) => void;
   setDateRange: (startDate?: string, endDate?: string) => void;
   setStatus: (status?: EventStatus) => void;
+  setWhen: (when: string | undefined) => void;
+  setPrice: (price: string | undefined) => void;
+  setSort: (sort: string | undefined) => void;
   setPage: (page: number) => void;
   clearFilters: () => void;
 }
@@ -71,6 +74,9 @@ export function parseEventFilters(searchParams: URLSearchParams | string): Event
   const startDate = params.get('startDate') || undefined;
   const endDate = params.get('endDate') || undefined;
   const status = (params.get('status') as EventStatus) || undefined;
+  const when = params.get('when') || undefined;
+  const price = params.get('price') || undefined;
+  const sort = params.get('sort') || undefined;
   const page = Number(params.get('page')) || 1;
   const limit = Number(params.get('limit')) || 20;
 
@@ -83,6 +89,9 @@ export function parseEventFilters(searchParams: URLSearchParams | string): Event
     startDate,
     endDate,
     status,
+    when,
+    price,
+    sort,
     page,
     limit,
   };
@@ -102,12 +111,14 @@ export function useEventFilters(debounceMs = 300): UseEventFiltersReturn {
 
   const parsed = useMemo(() => parseEventFilters(searchParams), [searchParams]);
   const [searchInputValue, setSearchInputValue] = useState<string>(parsed.search || '');
+  const [prevSearch, setPrevSearch] = useState<string | undefined>(parsed.search);
   const isInitialMount = useRef(true);
 
-  // Synchronize local input state if URL search param is changed externally (e.g. back/forward navigation)
-  useEffect(() => {
+  // Synchronize local input state without triggering setState inside an effect
+  if (parsed.search !== prevSearch) {
+    setPrevSearch(parsed.search);
     setSearchInputValue(parsed.search || '');
-  }, [parsed.search]);
+  }
 
   const updateUrlParams = useCallback(
     (updates: Record<string, string | number | undefined | null>, resetPage = true) => {
@@ -173,6 +184,27 @@ export function useEventFilters(debounceMs = 300): UseEventFiltersReturn {
     [updateUrlParams]
   );
 
+  const setWhen = useCallback(
+    (when: string | undefined) => {
+      updateUrlParams({ when: when === 'Any date' ? undefined : when }, true);
+    },
+    [updateUrlParams]
+  );
+
+  const setPrice = useCallback(
+    (price: string | undefined) => {
+      updateUrlParams({ price: price === 'Any price' ? undefined : price }, true);
+    },
+    [updateUrlParams]
+  );
+
+  const setSort = useCallback(
+    (sort: string | undefined) => {
+      updateUrlParams({ sort: sort === 'Soonest' ? undefined : sort }, false);
+    },
+    [updateUrlParams]
+  );
+
   const setPage = useCallback(
     (page: number) => {
       updateUrlParams({ page: page > 1 ? page : undefined }, false);
@@ -195,6 +227,9 @@ export function useEventFilters(debounceMs = 300): UseEventFiltersReturn {
         parsed.startDate ||
         parsed.endDate ||
         parsed.status ||
+        parsed.when ||
+        parsed.price ||
+        parsed.sort ||
         Boolean(parsed.page && parsed.page > 1)
     );
   }, [parsed]);
@@ -209,6 +244,9 @@ export function useEventFilters(debounceMs = 300): UseEventFiltersReturn {
     setVenue,
     setDateRange,
     setStatus,
+    setWhen,
+    setPrice,
+    setSort,
     setPage,
     clearFilters,
   };

@@ -7,36 +7,32 @@ import { useEventFilters } from '../hooks/useEventFilters';
 
 export interface EventFiltersProps {
   searchInputValue?: string;
-  selectedCategory?: EventCategory;
+  selectedCategory?: string;
   selectedCity?: string;
   selectedWhen?: string;
+  selectedPrice?: string;
+  selectedSort?: string;
   onSearchChange?: (val: string) => void;
   onCategoryChange?: (category: EventCategory | 'ALL') => void;
   onCityChange?: (city: string) => void;
   onWhenChange?: (when: string) => void;
+  onPriceChange?: (price: string) => void;
+  onSortChange?: (sort: string) => void;
 }
 
-const CATEGORY_ITEMS: { label: string; value: EventCategory | 'ALL' }[] = [
+const CATEGORY_ITEMS: { label: string; value: string }[] = [
   { label: 'ALL', value: 'ALL' },
-  { label: 'CONFERENCE', value: 'CONFERENCE' },
-  { label: 'WORKSHOP', value: 'WORKSHOP' },
-  { label: 'CONCERT', value: 'CONCERT' },
   { label: 'MUSIC', value: 'MUSIC' },
-  { label: 'TECHNOLOGY', value: 'TECHNOLOGY' },
-  { label: 'BUSINESS', value: 'BUSINESS' },
-  { label: 'ARTS', value: 'ARTS' },
-  { label: 'EXHIBITION', value: 'EXHIBITION' },
   { label: 'SPORTS', value: 'SPORTS' },
-  { label: 'NETWORKING', value: 'NETWORKING' },
-  { label: 'COMMUNITY', value: 'COMMUNITY' },
-  { label: 'EDUCATION', value: 'EDUCATION' },
-  { label: 'ENTERTAINMENT', value: 'ENTERTAINMENT' },
-  { label: 'OTHER', value: 'OTHER' },
+  { label: 'FOOD & CULTURE', value: 'FOOD & CULTURE' },
+  { label: 'TECH', value: 'TECH' },
+  { label: 'ARTS', value: 'ARTS' },
+  { label: 'COMEDY', value: 'COMEDY' },
 ];
 
 /**
- * Filter toolbar strictly matching the Rally discovery aesthetic.
- * Renders full-width pill search, horizontal category pills, and secondary dropdown selectors.
+ * Filter toolbar strictly matching the Rally discovery aesthetic and screenshot.
+ * Renders full-width pill search, 7 category pills, and 4 dropdown selectors (CITY, WHEN, PRICE, SORT).
  *
  * @param {EventFiltersProps} props Filter properties and callbacks
  * @returns {React.ReactElement} Discovery filter toolbar
@@ -45,25 +41,63 @@ export function EventFilters({
   searchInputValue: propSearch,
   selectedCategory: propCategory,
   selectedCity: propCity,
-  selectedWhen: propWhen = 'Any date',
+  selectedWhen: propWhen,
+  selectedPrice: propPrice,
+  selectedSort: propSort,
   onSearchChange: propOnSearchChange,
   onCategoryChange: propOnCategoryChange,
   onCityChange: propOnCityChange,
   onWhenChange: propOnWhenChange,
+  onPriceChange: propOnPriceChange,
+  onSortChange: propOnSortChange,
 }: EventFiltersProps): React.ReactElement {
   const hookFilters = useEventFilters();
 
   const searchInputValue = propSearch !== undefined ? propSearch : hookFilters.searchInputValue;
   const selectedCategory = propCategory !== undefined ? propCategory : hookFilters.filters.category;
   const selectedCity = propCity !== undefined ? propCity : hookFilters.filters.city || 'All cities';
+  const selectedWhen = propWhen !== undefined ? propWhen : hookFilters.filters.when || 'Any date';
+  const selectedPrice = propPrice !== undefined ? propPrice : hookFilters.filters.price || 'Any price';
+  const selectedSort = propSort !== undefined ? propSort : hookFilters.filters.sort || 'Soonest';
 
   const handleSearchChange = propOnSearchChange || hookFilters.setSearch;
-  const handleCategoryChange = propOnCategoryChange || hookFilters.setCategory;
+  const handleCategoryChange = (val: string) => {
+    if (propOnCategoryChange) {
+      propOnCategoryChange(val as EventCategory | 'ALL');
+    } else {
+      hookFilters.setCategory(val as EventCategory | 'ALL');
+    }
+  };
+
   const handleCityChange = (city: string) => {
     if (propOnCityChange) {
       propOnCityChange(city);
     } else {
       hookFilters.setCity(city === 'All cities' ? undefined : city);
+    }
+  };
+
+  const handleWhenChange = (when: string) => {
+    if (propOnWhenChange) {
+      propOnWhenChange(when);
+    } else {
+      hookFilters.setWhen(when === 'Any date' ? undefined : when);
+    }
+  };
+
+  const handlePriceChange = (price: string) => {
+    if (propOnPriceChange) {
+      propOnPriceChange(price);
+    } else {
+      hookFilters.setPrice(price === 'Any price' ? undefined : price);
+    }
+  };
+
+  const handleSortChange = (sort: string) => {
+    if (propOnSortChange) {
+      propOnSortChange(sort);
+    } else {
+      hookFilters.setSort(sort === 'Soonest' ? undefined : sort);
     }
   };
 
@@ -86,8 +120,11 @@ export function EventFilters({
         {CATEGORY_ITEMS.map((cat) => {
           const isActive =
             cat.value === 'ALL'
-              ? !selectedCategory || selectedCategory === ('ALL' as unknown as EventCategory)
-              : selectedCategory === cat.value;
+              ? !selectedCategory || selectedCategory === 'ALL'
+              : selectedCategory?.toUpperCase() === cat.value ||
+                (cat.value === 'TECH' && selectedCategory?.toUpperCase() === 'TECHNOLOGY') ||
+                (cat.value === 'FOOD & CULTURE' && selectedCategory?.toUpperCase() === 'COMMUNITY') ||
+                (cat.value === 'COMEDY' && selectedCategory?.toUpperCase() === 'ENTERTAINMENT');
 
           return (
             <button
@@ -102,7 +139,7 @@ export function EventFilters({
         })}
       </div>
 
-      {/* Secondary Filter Dropdowns */}
+      {/* Secondary Filter Dropdowns (4 columns: CITY, WHEN, PRICE, SORT) */}
       <div className="discovery-filters-grid">
         <div className="discovery-filter-item">
           <label htmlFor="filter-city">CITY</label>
@@ -122,33 +159,31 @@ export function EventFilters({
         </div>
 
         <div className="discovery-filter-item">
-          <label htmlFor="filter-category">CATEGORY</label>
-          <select
-            id="filter-category"
-            value={selectedCategory || 'ALL'}
-            onChange={(e) => handleCategoryChange(e.target.value as EventCategory | 'ALL')}
-            className="discovery-select"
-          >
-            <option value="ALL">All categories</option>
-            {CATEGORY_ITEMS.filter((cat) => cat.value !== 'ALL').map((cat) => (
-              <option key={cat.value} value={cat.value}>
-                {cat.label}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="discovery-filter-item">
           <label htmlFor="filter-when">WHEN</label>
           <select
             id="filter-when"
-            value={propWhen}
-            onChange={(e) => propOnWhenChange?.(e.target.value)}
+            value={selectedWhen}
+            onChange={(e) => handleWhenChange(e.target.value)}
             className="discovery-select"
           >
             <option value="Any date">Any date</option>
             <option value="This weekend">This weekend</option>
             <option value="This month">This month</option>
+          </select>
+        </div>
+
+        <div className="discovery-filter-item">
+          <label htmlFor="filter-price">PRICE</label>
+          <select
+            id="filter-price"
+            value={selectedPrice}
+            onChange={(e) => handlePriceChange(e.target.value)}
+            className="discovery-select"
+          >
+            <option value="Any price">Any price</option>
+            <option value="Free">Free</option>
+            <option value="Under ETB 1,000">Under ETB 1,000</option>
+            <option value="ETB 1,000+">ETB 1,000+</option>
           </select>
         </div>
       </div>

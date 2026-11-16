@@ -3436,7 +3436,7 @@ footer {
 
 .discovery-filters-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 0.85rem;
   margin-bottom: 2rem;
   width: 100%;
@@ -3760,7 +3760,7 @@ footer {
     grid-template-columns: repeat(2, 1fr);
   }
   .discovery-filters-grid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, 1fr);
   }
 }
 
