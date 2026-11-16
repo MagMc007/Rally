@@ -29,8 +29,8 @@ export default function EventsLoading(): React.ReactElement {
       </div>
 
       {/* Dropdown Filters Grid Skeleton */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-8">
-        {Array.from({ length: 4 }).map((_, i) => (
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 max-w-[840px] gap-3 mb-8">
+        {Array.from({ length: 3 }).map((_, i) => (
           <div key={i} className="space-y-1">
             <div className="h-3 w-12 bg-[var(--surface)] rounded animate-pulse" />
             <div className="h-10 w-full bg-[var(--surface)] border border-[var(--line)] rounded-lg animate-pulse" />

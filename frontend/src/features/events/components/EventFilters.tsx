@@ -10,29 +10,33 @@ export interface EventFiltersProps {
   selectedCategory?: EventCategory;
   selectedCity?: string;
   selectedWhen?: string;
-  selectedPrice?: string;
-  selectedSort?: string;
   onSearchChange?: (val: string) => void;
   onCategoryChange?: (category: EventCategory | 'ALL') => void;
   onCityChange?: (city: string) => void;
   onWhenChange?: (when: string) => void;
-  onPriceChange?: (price: string) => void;
-  onSortChange?: (sort: string) => void;
 }
 
 const CATEGORY_ITEMS: { label: string; value: EventCategory | 'ALL' }[] = [
   { label: 'ALL', value: 'ALL' },
+  { label: 'CONFERENCE', value: 'CONFERENCE' },
+  { label: 'WORKSHOP', value: 'WORKSHOP' },
+  { label: 'CONCERT', value: 'CONCERT' },
   { label: 'MUSIC', value: 'MUSIC' },
-  { label: 'SPORTS', value: 'SPORTS' },
-  { label: 'FOOD & CULTURE', value: 'COMMUNITY' },
-  { label: 'TECH', value: 'TECHNOLOGY' },
+  { label: 'TECHNOLOGY', value: 'TECHNOLOGY' },
+  { label: 'BUSINESS', value: 'BUSINESS' },
   { label: 'ARTS', value: 'ARTS' },
-  { label: 'COMEDY', value: 'ENTERTAINMENT' },
+  { label: 'EXHIBITION', value: 'EXHIBITION' },
+  { label: 'SPORTS', value: 'SPORTS' },
+  { label: 'NETWORKING', value: 'NETWORKING' },
+  { label: 'COMMUNITY', value: 'COMMUNITY' },
+  { label: 'EDUCATION', value: 'EDUCATION' },
+  { label: 'ENTERTAINMENT', value: 'ENTERTAINMENT' },
+  { label: 'OTHER', value: 'OTHER' },
 ];
 
 /**
  * Filter toolbar strictly matching the Rally discovery aesthetic.
- * Renders full-width pill search, horizontal category pills, and 4 dropdown selectors.
+ * Renders full-width pill search, horizontal category pills, and secondary dropdown selectors.
  *
  * @param {EventFiltersProps} props Filter properties and callbacks
  * @returns {React.ReactElement} Discovery filter toolbar
@@ -42,14 +46,10 @@ export function EventFilters({
   selectedCategory: propCategory,
   selectedCity: propCity,
   selectedWhen: propWhen = 'Any date',
-  selectedPrice: propPrice = 'Any price',
-  selectedSort: propSort = 'Soonest',
   onSearchChange: propOnSearchChange,
   onCategoryChange: propOnCategoryChange,
   onCityChange: propOnCityChange,
   onWhenChange: propOnWhenChange,
-  onPriceChange: propOnPriceChange,
-  onSortChange: propOnSortChange,
 }: EventFiltersProps): React.ReactElement {
   const hookFilters = useEventFilters();
 
@@ -122,6 +122,23 @@ export function EventFilters({
         </div>
 
         <div className="discovery-filter-item">
+          <label htmlFor="filter-category">CATEGORY</label>
+          <select
+            id="filter-category"
+            value={selectedCategory || 'ALL'}
+            onChange={(e) => handleCategoryChange(e.target.value as EventCategory | 'ALL')}
+            className="discovery-select"
+          >
+            <option value="ALL">All categories</option>
+            {CATEGORY_ITEMS.filter((cat) => cat.value !== 'ALL').map((cat) => (
+              <option key={cat.value} value={cat.value}>
+                {cat.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="discovery-filter-item">
           <label htmlFor="filter-when">WHEN</label>
           <select
             id="filter-when"
@@ -132,35 +149,6 @@ export function EventFilters({
             <option value="Any date">Any date</option>
             <option value="This weekend">This weekend</option>
             <option value="This month">This month</option>
-          </select>
-        </div>
-
-        <div className="discovery-filter-item">
-          <label htmlFor="filter-price">PRICE</label>
-          <select
-            id="filter-price"
-            value={propPrice}
-            onChange={(e) => propOnPriceChange?.(e.target.value)}
-            className="discovery-select"
-          >
-            <option value="Any price">Any price</option>
-            <option value="Free">Free</option>
-            <option value="Under ETB 1,000">Under ETB 1,000</option>
-            <option value="ETB 1,000+">ETB 1,000+</option>
-          </select>
-        </div>
-
-        <div className="discovery-filter-item">
-          <label htmlFor="filter-sort">SORT</label>
-          <select
-            id="filter-sort"
-            value={propSort}
-            onChange={(e) => propOnSortChange?.(e.target.value)}
-            className="discovery-select"
-          >
-            <option value="Soonest">Soonest</option>
-            <option value="Price: Low to High">Price: Low to High</option>
-            <option value="Price: High to Low">Price: High to Low</option>
           </select>
         </div>
       </div>

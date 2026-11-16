@@ -10,12 +10,6 @@ export interface FeaturedEventCardProps {
   event: EventSummary;
 }
 
-const CATEGORY_DISPLAY_NAMES: Record<string, string> = {
-  ENTERTAINMENT: 'COMEDY',
-  COMMUNITY: 'FOOD & CULTURE',
-  TECHNOLOGY: 'TECH',
-};
-
 /**
  * Featured horizontal hero event card matching the draft specification.
  * Renders prominent left banner artwork, category kicker, date/time meta strip,
@@ -25,7 +19,7 @@ const CATEGORY_DISPLAY_NAMES: Record<string, string> = {
  * @returns {React.ReactElement} Featured hero card component
  */
 export function FeaturedEventCard({ event }: FeaturedEventCardProps): React.ReactElement {
-  const displayCategory = (CATEGORY_DISPLAY_NAMES[event.category] || event.category || 'MUSIC').toUpperCase();
+  const displayCategory = (event.category || 'MUSIC').toUpperCase();
   const zonedDate = toZonedDate(event.startAt);
   const formattedDate = formatDate(event.startAt, 'EEE, d MMM yyyy').toUpperCase();
   const formattedTime = format(zonedDate, 'h:mm a').toUpperCase();

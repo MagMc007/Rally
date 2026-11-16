@@ -26,12 +26,6 @@ const CATEGORY_GRADIENTS: Record<string, { c1: string; c2: string; c3: string }>
   BUSINESS: { c1: '#3b7bff', c2: '#22c3e6', c3: '#1ed6a0' },
 };
 
-const CATEGORY_DISPLAY_NAMES: Record<string, string> = {
-  ENTERTAINMENT: 'COMEDY',
-  COMMUNITY: 'FOOD & CULTURE',
-  TECHNOLOGY: 'TECH',
-};
-
 /**
  * Returns gradient orb colors deterministically for an event.
  *
@@ -68,7 +62,7 @@ export function EventCard({ event }: EventCardProps): React.ReactElement {
     : event.venue || event.city || event.location || 'Addis Ababa';
 
   const gradient = getGradientTheme(event.category, event.id);
-  const displayCategory = CATEGORY_DISPLAY_NAMES[event.category] || event.category;
+  const displayCategory = event.category;
   const bannerUrl = event.bannerUrl || (event as { banner_url?: string | null }).banner_url;
 
   // Compute price tag
