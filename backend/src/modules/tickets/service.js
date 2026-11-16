@@ -332,7 +332,10 @@ export function formatTicketResponse(ticket) {
       ? {
           id: ticket.event.id,
           title: ticket.event.title,
-          location: ticket.event.location,
+          venue: ticket.event.venue,
+          city: ticket.event.city,
+          location: [ticket.event.venue, ticket.event.city].filter(Boolean).join(', ') || ticket.event.location || '',
+          policies: ticket.event.policies || null,
           startAt:
             ticket.event.startAt instanceof Date
               ? ticket.event.startAt.toISOString()
@@ -827,7 +830,10 @@ export async function dispatchOrderTicketEmail({ orderId, userEmail, userName, t
             timeStyle: 'short',
           })
         : 'See event details',
-      eventLocation: event?.location || 'Venue location',
+      eventLocation:
+        [event?.venue, event?.city].filter(Boolean).join(', ') ||
+        event?.location ||
+        'Venue location',
       viewTicketUrl: `${env.FRONTEND_URL}/orders/${order.id}`,
     };
 

@@ -1683,9 +1683,23 @@ export const swaggerSpec = {
             example: 'TECHNOLOGY',
           },
           {
+            name: 'city',
+            in: 'query',
+            description: 'Filter events by city name (case-insensitive substring match)',
+            schema: { type: 'string' },
+            example: 'Addis Ababa',
+          },
+          {
+            name: 'venue',
+            in: 'query',
+            description: 'Filter events by venue name (case-insensitive substring match)',
+            schema: { type: 'string' },
+            example: 'Millennium Hall',
+          },
+          {
             name: 'location',
             in: 'query',
-            description: 'Substring match against event location venue or city',
+            description: 'Substring match against event location venue or city (legacy fallback)',
             schema: { type: 'string' },
             example: 'Addis Ababa',
           },
@@ -5353,9 +5367,22 @@ export const swaggerSpec = {
             type: 'string',
             example: 'TECHNOLOGY',
           },
+          venue: {
+            type: 'string',
+            example: 'Millennium Hall, Bole',
+          },
+          city: {
+            type: 'string',
+            example: 'Addis Ababa',
+          },
           location: {
             type: 'string',
-            example: 'Millennium Hall, Addis Ababa',
+            example: 'Millennium Hall, Bole, Addis Ababa',
+          },
+          policies: {
+            type: 'string',
+            nullable: true,
+            example: 'No outside food or drinks. Tickets are non-transferable.',
           },
           latitude: {
             type: 'string',
@@ -5471,7 +5498,7 @@ export const swaggerSpec = {
       },
       CreateEventRequest: {
         type: 'object',
-        required: ['title', 'category', 'location', 'startAt', 'endAt'],
+        required: ['title', 'category', 'venue', 'city', 'startAt', 'endAt'],
         properties: {
           title: {
             type: 'string',
@@ -5509,11 +5536,22 @@ export const swaggerSpec = {
             ],
             example: 'TECHNOLOGY',
           },
-          location: {
+          venue: {
             type: 'string',
             minLength: 2,
             maxLength: 255,
-            example: 'Millennium Hall, Addis Ababa',
+            example: 'Millennium Hall, Bole',
+          },
+          city: {
+            type: 'string',
+            minLength: 2,
+            maxLength: 100,
+            example: 'Addis Ababa',
+          },
+          policies: {
+            type: 'string',
+            maxLength: 10000,
+            example: 'Entry requires signed QR ticket. Non-refundable within 48 hours of event.',
           },
           latitude: {
             type: 'number',
@@ -5562,11 +5600,22 @@ export const swaggerSpec = {
             type: 'string',
             example: 'TECHNOLOGY',
           },
-          location: {
+          venue: {
             type: 'string',
             minLength: 2,
             maxLength: 255,
             example: 'Skylight Hotel Convention Center',
+          },
+          city: {
+            type: 'string',
+            minLength: 2,
+            maxLength: 100,
+            example: 'Addis Ababa',
+          },
+          policies: {
+            type: 'string',
+            maxLength: 10000,
+            example: 'Updated admission policy: doors close at 8 PM.',
           },
           latitude: {
             type: 'number',

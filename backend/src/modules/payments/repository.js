@@ -20,7 +20,9 @@ const PAYMENT_INCLUDE = {
             select: {
               id: true,
               title: true,
-              location: true,
+              venue: true,
+              city: true,
+              policies: true,
               startAt: true,
               endAt: true,
               organizerId: true,
@@ -252,7 +254,9 @@ export const REFUND_INCLUDE = {
             select: {
               id: true,
               title: true,
-              location: true,
+              venue: true,
+              city: true,
+              policies: true,
               startAt: true,
               endAt: true,
               organizerId: true,

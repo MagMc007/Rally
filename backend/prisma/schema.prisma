@@ -146,7 +146,9 @@ model Event {
   description      String?                  @db.Text
   bannerUrl        String?                  @map("banner_url") @db.Text
   category         String                   @db.VarChar(100)
-  location         String                   @db.VarChar(255)
+  venue            String                   @db.VarChar(255)
+  city             String                   @db.VarChar(100)
+  policies         String?                  @db.Text
   latitude         Decimal?                 @db.Decimal(10, 7)
   longitude        Decimal?                 @db.Decimal(10, 7)
   startAt          DateTime                 @map("start_at") @db.Timestamp(6)
@@ -164,7 +166,8 @@ model Event {
   tickets     Ticket[]
 
   @@index([status, startAt])
-  @@index([location])
+  @@index([city])
+  @@index([venue])
   @@index([category])
   @@index([organizerId])
   @@index([moderationStatus])

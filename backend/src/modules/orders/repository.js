@@ -17,7 +17,9 @@ const ORDER_INCLUDE = {
         select: {
           id: true,
           title: true,
-          location: true,
+          venue: true,
+          city: true,
+          policies: true,
           startAt: true,
           endAt: true,
           status: true,

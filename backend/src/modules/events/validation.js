@@ -38,11 +38,22 @@ export const createEventSchema = z
         return { message: `Category must be one of: ${EVENT_CATEGORY_LIST.join(', ')}` };
       },
     }),
-    location: z
-      .string({ required_error: 'Location is required' })
+    venue: z
+      .string({ required_error: 'Venue is required' })
       .trim()
-      .min(2, 'Location must be at least 2 characters')
-      .max(255, 'Location must not exceed 255 characters'),
+      .min(2, 'Venue must be at least 2 characters')
+      .max(255, 'Venue must not exceed 255 characters'),
+    city: z
+      .string({ required_error: 'City is required' })
+      .trim()
+      .min(2, 'City must be at least 2 characters')
+      .max(100, 'City must not exceed 100 characters'),
+    policies: z
+      .string()
+      .trim()
+      .max(10000, 'Policies must not exceed 10000 characters')
+      .optional()
+      .nullable(),
     latitude: z
       .coerce
       .number()
@@ -104,12 +115,24 @@ export const updateEventSchema = z
       .nullable()
       .or(z.literal('')),
     category: z.enum(EVENT_CATEGORY_LIST).optional(),
-    location: z
+    venue: z
       .string()
       .trim()
-      .min(2, 'Location must be at least 2 characters')
-      .max(255, 'Location must not exceed 255 characters')
+      .min(2, 'Venue must be at least 2 characters')
+      .max(255, 'Venue must not exceed 255 characters')
       .optional(),
+    city: z
+      .string()
+      .trim()
+      .min(2, 'City must be at least 2 characters')
+      .max(100, 'City must not exceed 100 characters')
+      .optional(),
+    policies: z
+      .string()
+      .trim()
+      .max(10000, 'Policies must not exceed 10000 characters')
+      .optional()
+      .nullable(),
     latitude: z
       .coerce
       .number()
@@ -196,6 +219,8 @@ export const moderateEventSchema = z
 export const listEventsQuerySchema = z.object({
   search: z.string().trim().max(100).optional(),
   category: z.enum(EVENT_CATEGORY_LIST).optional(),
+  city: z.string().trim().max(100).optional(),
+  venue: z.string().trim().max(255).optional(),
   location: z.string().trim().max(255).optional(),
   startDate: z.string().datetime().optional(),
   endDate: z.string().datetime().optional(),
