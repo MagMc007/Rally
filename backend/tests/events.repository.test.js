@@ -55,7 +55,9 @@ describe('Events Repository', () => {
         title: 'New Event',
         description: 'Description',
         category: 'TECHNOLOGY',
-        location: 'Hall A',
+        venue: 'Hall A',
+        city: 'Addis Ababa',
+        policies: 'Entry rules',
         latitude: 9.01,
         longitude: 38.75,
         startAt: '2026-11-01T10:00:00.000Z',
@@ -72,7 +74,8 @@ describe('Events Repository', () => {
           organizerId: 'u-1',
           title: 'New Event',
           category: 'TECHNOLOGY',
-          location: 'Hall A',
+          venue: 'Hall A',
+          city: 'Addis Ababa',
           status: 'DRAFT',
           moderationStatus: 'APPROVED',
           startAt: expect.any(Date),
@@ -148,7 +151,8 @@ describe('Events Repository', () => {
 
       const result = await eventRepository.listPublic({
         category: 'MUSIC',
-        location: 'Addis',
+        city: 'Addis',
+        venue: 'Millennium',
         limit: 10,
         offset: 0,
       });
@@ -158,8 +162,12 @@ describe('Events Repository', () => {
           moderationStatus: { not: 'REMOVED' },
           status: { in: ['PUBLISHED', 'CLOSED', 'COMPLETED'] },
           category: 'MUSIC',
-          location: {
+          city: {
             contains: 'Addis',
+            mode: 'insensitive',
+          },
+          venue: {
+            contains: 'Millennium',
             mode: 'insensitive',
           },
         },

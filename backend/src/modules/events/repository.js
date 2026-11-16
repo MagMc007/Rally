@@ -54,7 +54,9 @@ export async function findById(id, db = prisma) {
  * @param {string} [data.description]
  * @param {string} [data.bannerUrl]
  * @param {string} data.category
- * @param {string} data.location
+ * @param {string} data.venue
+ * @param {string} data.city
+ * @param {string} [data.policies]
  * @param {number} [data.latitude]
  * @param {number} [data.longitude]
  * @param {Date|string} data.startAt
@@ -73,7 +75,9 @@ export async function create(data, db = prisma) {
       description: data.description || null,
       bannerUrl: data.bannerUrl || null,
       category: data.category,
-      location: data.location,
+      venue: data.venue || data.location || 'Main Venue',
+      city: data.city || 'Addis Ababa',
+      policies: data.policies || null,
       latitude:
         data.latitude !== undefined && data.latitude !== null
           ? new Prisma.Decimal(data.latitude)
@@ -115,7 +119,18 @@ export async function update(id, data, db = prisma) {
   if (data.description !== undefined) updateData.description = data.description;
   if (data.bannerUrl !== undefined) updateData.bannerUrl = data.bannerUrl;
   if (data.category !== undefined) updateData.category = data.category;
-  if (data.location !== undefined) updateData.location = data.location;
+  if (data.venue !== undefined) updateData.venue = data.venue;
+  if (data.city !== undefined) updateData.city = data.city;
+  if (data.policies !== undefined) updateData.policies = data.policies || null;
+  if (data.location !== undefined && data.venue === undefined && data.city === undefined) {
+    if (data.location.includes(',')) {
+      const parts = data.location.split(',');
+      updateData.city = parts.pop().trim();
+      updateData.venue = parts.join(',').trim();
+    } else {
+      updateData.venue = data.location;
+    }
+  }
   if (data.latitude !== undefined) {
     updateData.latitude =
       data.latitude !== null ? new Prisma.Decimal(data.latitude) : null;
@@ -188,12 +203,14 @@ export async function deleteById(id, db = prisma) {
 
 /**
  * Searches and lists publicly discoverable events with optional full-text search,
- * category, location, and date range filters.
+ * category, city, venue, and date range filters.
  *
  * @param {object} params
  * @param {string} [params.search] Search query keyword
  * @param {string} [params.category] Event category
- * @param {string} [params.location] Venue or city substring
+ * @param {string} [params.city] City name substring
+ * @param {string} [params.venue] Venue name substring
+ * @param {string} [params.location] Legacy venue or city substring
  * @param {string} [params.startDate] Minimum start date
  * @param {string} [params.endDate] Maximum start date
  * @param {string} [params.status] Specific status filter
@@ -206,6 +223,8 @@ export async function listPublic(
   {
     search,
     category,
+    city,
+    venue,
     location,
     startDate,
     endDate,
@@ -229,11 +248,26 @@ export async function listPublic(
     where.category = category;
   }
 
-  if (location) {
-    where.location = {
-      contains: escapeLikePattern(location.trim()),
+  if (city) {
+    where.city = {
+      contains: escapeLikePattern(city.trim()),
       mode: 'insensitive',
     };
+  }
+
+  if (venue) {
+    where.venue = {
+      contains: escapeLikePattern(venue.trim()),
+      mode: 'insensitive',
+    };
+  }
+
+  if (location && !city && !venue) {
+    const escaped = escapeLikePattern(location.trim());
+    where.OR = [
+      { city: { contains: escaped, mode: 'insensitive' } },
+      { venue: { contains: escaped, mode: 'insensitive' } },
+    ];
   }
 
   if (startDate || endDate) {

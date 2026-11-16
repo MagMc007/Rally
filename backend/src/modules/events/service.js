@@ -76,6 +76,10 @@ export async function onEventCancelled({ eventId, tx, cancellationReason, actorI
 export function formatEventResponse(event) {
   if (!event) return null;
 
+  const venue = event.venue || '';
+  const city = event.city || '';
+  const location = [venue, city].filter(Boolean).join(', ') || event.location || '';
+
   return {
     id: event.id,
     organizerId: event.organizerId,
@@ -83,7 +87,10 @@ export function formatEventResponse(event) {
     description: event.description || null,
     bannerUrl: event.bannerUrl || null,
     category: event.category,
-    location: event.location,
+    venue: event.venue,
+    city: event.city,
+    location,
+    policies: event.policies || null,
     latitude:
       event.latitude !== null && event.latitude !== undefined
         ? event.latitude.toString()
@@ -142,13 +149,17 @@ export async function createEvent({ organizerId, userEmail, userRole, data, audi
     description: data.description,
     bannerUrl: data.bannerUrl,
     category: data.category,
-    location: data.location,
+    venue: data.venue,
+    city: data.city,
+    policies: data.policies,
     latitude: data.latitude,
     longitude: data.longitude,
     startAt: data.startAt,
     endAt: data.endAt,
     status: EVENT_STATUS.DRAFT,
   });
+
+  const eventLocation = [event.venue, event.city].filter(Boolean).join(', ') || 'Venue location';
 
   await auditService.log({
     userId: organizerId,
@@ -160,7 +171,9 @@ export async function createEvent({ organizerId, userEmail, userRole, data, audi
       category: event.category,
       startAt: event.startAt,
       endAt: event.endAt,
-      location: event.location,
+      venue: event.venue,
+      city: event.city,
+      location: eventLocation,
     },
     ip: auditContext?.ip,
   });
@@ -184,7 +197,7 @@ export async function createEvent({ organizerId, userEmail, userRole, data, audi
         organizerName,
         eventTitle: event.title,
         eventDate: event.startAt.toISOString(),
-        eventLocation: event.location,
+        eventLocation,
         manageUrl: `${env.FRONTEND_URL}/events/${event.id}/manage`,
       });
     } catch (err) {
@@ -274,6 +287,8 @@ export async function discoverEvents(queryParams = {}, callerUser = null) {
   const { events, total } = await eventRepository.listPublic({
     search: queryParams.search,
     category: queryParams.category,
+    city: queryParams.city,
+    venue: queryParams.venue,
     location: queryParams.location,
     startDate: queryParams.startDate,
     endDate: queryParams.endDate,

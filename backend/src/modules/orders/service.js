@@ -54,7 +54,10 @@ export function formatOrderResponse(order) {
         ? {
             id: order.ticketType.event.id,
             title: order.ticketType.event.title,
-            location: order.ticketType.event.location,
+            venue: order.ticketType.event.venue,
+            city: order.ticketType.event.city,
+            location: [order.ticketType.event.venue, order.ticketType.event.city].filter(Boolean).join(', ') || order.ticketType.event.location || '',
+            policies: order.ticketType.event.policies || null,
             startAt:
               order.ticketType.event.startAt instanceof Date
                 ? order.ticketType.event.startAt.toISOString()

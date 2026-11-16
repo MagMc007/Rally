@@ -305,7 +305,9 @@ export async function listUserTickets(
           select: {
             id: true,
             title: true,
-            location: true,
+            venue: true,
+            city: true,
+            policies: true,
             startAt: true,
             endAt: true,
             bannerUrl: true,

@@ -104,7 +104,10 @@ export function formatPaymentResponse(payment) {
                   ? {
                       id: payment.order.ticketType.event.id,
                       title: payment.order.ticketType.event.title,
-                      location: payment.order.ticketType.event.location,
+                      venue: payment.order.ticketType.event.venue,
+                      city: payment.order.ticketType.event.city,
+                      location: [payment.order.ticketType.event.venue, payment.order.ticketType.event.city].filter(Boolean).join(', ') || payment.order.ticketType.event.location || '',
+                      policies: payment.order.ticketType.event.policies || null,
                     }
                   : undefined,
               }
@@ -684,7 +687,10 @@ export function formatRefundResponse(refund) {
                   ? {
                       id: refund.order.ticketType.event.id,
                       title: refund.order.ticketType.event.title,
-                      location: refund.order.ticketType.event.location,
+                      venue: refund.order.ticketType.event.venue,
+                      city: refund.order.ticketType.event.city,
+                      location: [refund.order.ticketType.event.venue, refund.order.ticketType.event.city].filter(Boolean).join(', ') || refund.order.ticketType.event.location || '',
+                      policies: refund.order.ticketType.event.policies || null,
                       startAt:
                         refund.order.ticketType.event.startAt instanceof Date
                           ? refund.order.ticketType.event.startAt.toISOString()
