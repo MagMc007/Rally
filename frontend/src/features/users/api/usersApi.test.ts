@@ -103,6 +103,39 @@ describe('usersApi', () => {
     expect(result.data).toEqual(updatedProfile);
   });
 
+  it('returns normalized 409 error on duplicate username conflict', async () => {
+    global.fetch = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          success: false,
+          error: {
+            code: 'CONFLICT',
+            message: 'Username is already taken',
+          },
+        }),
+        {
+          status: 409,
+          headers: { 'Content-Type': 'application/json' },
+        }
+      )
+    );
+
+    const store = makeStore();
+    const result = await store.dispatch(
+      usersApi.endpoints.updateProfile.initiate({
+        name: 'Selam Tadesse',
+        username: 'already_taken',
+      })
+    );
+
+    expect(result.error).toBeDefined();
+    if (result.error && 'status' in result.error) {
+      expect(result.error.status).toBe(409);
+      expect(result.error.code).toBe('CONFLICT');
+      expect(result.error.message).toBe('Username is already taken');
+    }
+  });
+
   it('fetches public profile by id via getPublicProfile', async () => {
     const mockPublicProfile = {
       id: 'organizer-uuid-99',

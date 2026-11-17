@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import type { OrganizerApplication } from '../types/organizer.types';
+import type { OrganizerApplication, OrganizerVerificationStatus } from '../types/organizer.types';
+import type { UserRole } from '@/types/common';
 
 describe('Organizer Application State Transitions & Contracts', () => {
   const pendingApplication: OrganizerApplication = {
@@ -66,5 +67,48 @@ describe('Organizer Application State Transitions & Contracts', () => {
     expect(getRejectionFeedback(pendingApplication)).toBeNull();
     expect(getRejectionFeedback(approvedApplication)).toBeNull();
   });
-});
 
+  it('evaluates whether role promotion should be triggered after approval', () => {
+    const shouldRefreshRole = (currentRole: UserRole, status: OrganizerVerificationStatus | undefined) => {
+      return currentRole === 'USER' && status === 'APPROVED';
+    };
+
+    expect(shouldRefreshRole('USER', 'APPROVED')).toBe(true);
+    expect(shouldRefreshRole('USER', 'PENDING')).toBe(false);
+    expect(shouldRefreshRole('USER', 'REJECTED')).toBe(false);
+    expect(shouldRefreshRole('ORGANIZER', 'APPROVED')).toBe(false);
+  });
+
+  it('simulates the complete reapply state progression', () => {
+    // 1. Initial State: Rejected application
+    let app: OrganizerApplication = { ...rejectedApplication };
+    expect(app.status).toBe('REJECTED');
+    expect(app.rejectionReason).toBeTruthy();
+
+    // 2. Reapply payload submitted
+    const reapplyPayload = {
+      businessName: 'Addis Live Entertainment PLC',
+      phone: '+251 91 142 8890',
+      description: 'Updated with municipal trade registry number 994821.',
+      documentUrl: 'https://example.com/verified-license.pdf',
+    };
+
+    // 3. Post-reapply state returned by backend
+    app = {
+      ...app,
+      businessName: reapplyPayload.businessName,
+      phone: reapplyPayload.phone,
+      description: reapplyPayload.description,
+      documentUrl: reapplyPayload.documentUrl,
+      status: 'PENDING',
+      rejectionReason: null,
+      reviewedAt: null,
+      reviewedBy: null,
+      submittedAt: '2026-11-17T15:00:00Z',
+    };
+
+    expect(app.status).toBe('PENDING');
+    expect(app.rejectionReason).toBeNull();
+    expect(app.reviewedBy).toBeNull();
+  });
+});
