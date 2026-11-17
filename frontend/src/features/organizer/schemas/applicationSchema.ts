@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 /**
  * Validation schema for submitting an organizer verification application or reapplying after rejection.
- * Enforces business name length and HTTPS protocol constraint on supporting documents.
+ * Enforces business name, contact phone, description, and HTTPS protocol constraint on supporting documents.
  */
 export const applicationSchema = z.object({
   businessName: z
@@ -13,25 +13,21 @@ export const applicationSchema = z.object({
   phone: z
     .string()
     .trim()
-    .max(50, 'Phone number cannot exceed 50 characters')
-    .optional()
-    .or(z.literal('')),
+    .min(1, 'Contact phone number is required')
+    .max(50, 'Phone number cannot exceed 50 characters'),
   description: z
     .string()
     .trim()
-    .max(2000, 'Description cannot exceed 2000 characters')
-    .optional()
-    .or(z.literal('')),
+    .min(1, 'Event or organization description is required')
+    .max(2000, 'Description cannot exceed 2000 characters'),
   documentUrl: z
     .string()
     .trim()
+    .min(1, 'Supporting document URL is required')
     .refine(
-      (val) => !val || /^https:\/\/[^\s/$.?#].[^\s]*$/i.test(val),
+      (val) => /^https:\/\/[^\s/$.?#].[^\s]*$/i.test(val),
       { message: 'Document URL must be a valid secure URL starting with https://' }
-    )
-    .optional()
-    .or(z.literal('')),
+    ),
 });
 
 export type OrganizerApplicationFormData = z.infer<typeof applicationSchema>;
-

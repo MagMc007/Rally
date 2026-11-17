@@ -42,8 +42,8 @@ export interface OrganizerApplication {
  */
 export interface ApplyOrganizerRequest {
   businessName: string;
-  phone?: string | null;
-  description?: string | null;
-  documentUrl?: string | null;
+  phone: string;
+  description: string;
+  documentUrl: string;
 }
 

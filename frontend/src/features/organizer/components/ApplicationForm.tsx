@@ -57,9 +57,9 @@ export function ApplicationForm({
     try {
       await applyOrganizer({
         businessName: values.businessName.trim(),
-        phone: values.phone?.trim() || null,
-        description: values.description?.trim() || null,
-        documentUrl: values.documentUrl?.trim() || null,
+        phone: values.phone.trim(),
+        description: values.description.trim(),
+        documentUrl: values.documentUrl.trim(),
       }).unwrap();
 
       toast.success(
@@ -117,7 +117,7 @@ export function ApplicationForm({
               id="org-name"
               type="text"
               {...register('businessName')}
-              placeholder="e.g. Habesha Live Promotions / Addis Soundworks"
+              placeholder="e.g. Addis Live Events"
               className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[var(--bg)] border border-[var(--line)] text-sm text-[var(--fg)] focus:outline-none focus:border-[var(--fg)]"
             />
           </div>
@@ -133,7 +133,7 @@ export function ApplicationForm({
               htmlFor="org-phone"
               className="block text-xs font-mono uppercase tracking-wider text-[var(--muted)] mb-1.5"
             >
-              Contact Phone Number
+              Contact Phone Number *
             </label>
             <div className="relative">
               <Phone
@@ -144,7 +144,7 @@ export function ApplicationForm({
                 id="org-phone"
                 type="text"
                 {...register('phone')}
-                placeholder="+251 91 142 8890"
+                placeholder="+251911223344"
                 className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[var(--bg)] border border-[var(--line)] text-sm font-mono text-[var(--fg)] focus:outline-none focus:border-[var(--fg)]"
               />
             </div>
@@ -159,7 +159,7 @@ export function ApplicationForm({
               htmlFor="org-document-url"
               className="block text-xs font-mono uppercase tracking-wider text-[var(--muted)] mb-1.5"
             >
-              Trade License / Document Link (HTTPS)
+              Trade License / Document Link (HTTPS) *
             </label>
             <div className="relative">
               <FileText
@@ -170,7 +170,7 @@ export function ApplicationForm({
                 id="org-document-url"
                 type="url"
                 {...register('documentUrl')}
-                placeholder="https://example.com/license.pdf"
+                placeholder="https://example.com/docs/business-license.pdf"
                 className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[var(--bg)] border border-[var(--line)] text-sm font-mono text-[var(--fg)] focus:outline-none focus:border-[var(--fg)]"
               />
             </div>
@@ -186,13 +186,13 @@ export function ApplicationForm({
             htmlFor="org-description"
             className="block text-xs font-mono uppercase tracking-wider text-[var(--muted)] mb-1.5"
           >
-            Past Experience & Event Portfolio
+            Past Experience & Event Portfolio *
           </label>
           <textarea
             id="org-description"
             rows={3}
             {...register('description')}
-            placeholder="Mention past shows, venue relationships, expected ticket volumes..."
+            placeholder="Full-service event management and live concert organizers."
             className="w-full px-4 py-2.5 rounded-xl bg-[var(--bg)] border border-[var(--line)] text-sm text-[var(--fg)] focus:outline-none focus:border-[var(--fg)]"
           />
           {errors.description && (
