@@ -2385,37 +2385,37 @@ footer {
 }
 
 /* Responsive adjustment for tablet/mobile */
-@media (max-width: 960px) {
+@media (max-width: 1024px) {
   .auth-split-root {
     position: relative;
     flex-direction: column;
     height: auto;
+    min-height: 100vh;
+    min-height: 100dvh;
     max-height: none;
     overflow-y: auto;
+    width: 100%;
   }
   .auth-split-left {
     height: auto;
+    min-height: 100vh;
+    min-height: 100dvh;
     max-height: none;
-    flex: none;
+    flex: 1 1 auto;
     width: 100%;
     max-width: 100%;
     overflow-y: visible;
   }
+  .auth-split-inner {
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: clamp(1rem, 2.5vh, 1.5rem) clamp(1rem, 4vw, 1.75rem);
+  }
   .auth-vertical-rainbow {
-    width: 100%;
-    height: 3px;
-    flex: 0 0 3px;
-    background: linear-gradient(90deg, #ff4d4d 0%, #ff9a2e 18%, #ffd21f 36%, #3ddc84 54%, #22c3e6 72%, #6a5cff 88%, #d44cff 100%);
+    display: none;
   }
   .auth-split-right {
-    min-height: 380px;
-    height: 45vh;
-    min-height: 360px;
-    height: 42vh;
-    max-height: none;
-    flex: none;
-    width: 100%;
-    max-width: 100%;
+    display: none;
   }
 }
 
