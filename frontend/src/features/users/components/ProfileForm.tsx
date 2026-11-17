@@ -151,7 +151,7 @@ export function ProfileForm(): React.ReactElement {
       <div className="space-y-8">
         {/* Host Event Banner for Attendees */}
         {isAttendee && (
-          <div className="p-6 rounded-3xl bg-[var(--surface)] border border-[var(--fg)] flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xl">
+          <div className="p-6 rounded-3xl bg-[var(--surface)] border border-[var(--line)] flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xl">
             <div>
               <span className="font-mono text-xs font-bold text-sky-400 uppercase tracking-wider">
                 Host on Rally
@@ -166,7 +166,7 @@ export function ProfileForm(): React.ReactElement {
             </div>
             <Link
               href={ROUTES.ATTENDEE.BECOME_ORGANIZER}
-              className="px-5 py-2.5 rounded-full bg-[var(--fg)] text-[var(--bg)] font-mono text-xs uppercase font-bold tracking-wider hover:bg-[var(--rainbow)] hover:text-[var(--on-rainbow)] transition-all flex items-center justify-center gap-2 flex-shrink-0"
+              className="pill flex items-center justify-center gap-2 flex-shrink-0"
             >
               <span>Apply to Host</span>
               <ArrowRight size={14} />
@@ -290,38 +290,25 @@ export function ProfileForm(): React.ReactElement {
           </form>
         </div>
 
-        {/* Security Summary Information */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-          <div className="p-6 rounded-3xl bg-[var(--surface)] border border-[var(--line)] space-y-4">
-            <div className="flex items-center gap-2">
-              <Lock size={18} className="text-amber-400" />
-              <h4 className="text-base font-bold font-display uppercase tracking-tight text-[var(--fg)]">
-                Security & Passwords
-              </h4>
-            </div>
-            <p className="text-xs text-[var(--muted)] leading-relaxed">
-              Your account is cryptographically secured with salted Argon2 hashing through our authentication backend.
-            </p>
+        {/* Account Status Card */}
+        <div className="p-6 rounded-3xl bg-[var(--surface)] border border-[var(--line)] space-y-3">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 size={18} className="text-emerald-400" />
+            <h4 className="text-base font-bold font-display uppercase tracking-tight text-[var(--fg)]">
+              Account Status
+            </h4>
           </div>
-
-          <div className="p-6 rounded-3xl bg-[var(--surface)] border border-[var(--line)] space-y-4">
-            <div className="flex items-center gap-2">
-              <CheckCircle2 size={18} className="text-emerald-400" />
-              <h4 className="text-base font-bold font-display uppercase tracking-tight text-[var(--fg)]">
-                Account Status
-              </h4>
-            </div>
-            <p className="text-xs text-[var(--muted)] leading-relaxed">
-              Account active since {new Date(profile.createdAt).toLocaleDateString(undefined, {
-                year: 'numeric',
-                month: 'long',
-                day: 'numeric',
-              })}.
-            </p>
-          </div>
+          <p className="text-xs text-[var(--muted)] leading-relaxed">
+            Account active since{' '}
+            {new Date(profile.createdAt).toLocaleDateString(undefined, {
+              year: 'numeric',
+              month: 'long',
+              day: 'numeric',
+            })}
+            .
+          </p>
         </div>
       </div>
     </div>
   );
 }
-
