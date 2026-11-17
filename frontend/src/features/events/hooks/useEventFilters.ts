@@ -16,8 +16,8 @@ export interface UseEventFiltersReturn {
   setDateRange: (startDate?: string, endDate?: string) => void;
   setStatus: (status?: EventStatus) => void;
   setWhen: (when: string | undefined) => void;
-  setPrice: (price: string | undefined) => void;
-  setSort: (sort: string | undefined) => void;
+  setPrice?: (price: string | undefined) => void;
+  setSort?: (sort: string | undefined) => void;
   setPage: (page: number) => void;
   clearFilters: () => void;
 }
@@ -75,8 +75,6 @@ export function parseEventFilters(searchParams: URLSearchParams | string): Event
   const endDate = params.get('endDate') || undefined;
   const status = (params.get('status') as EventStatus) || undefined;
   const when = params.get('when') || undefined;
-  const price = params.get('price') || undefined;
-  const sort = params.get('sort') || undefined;
   const page = Number(params.get('page')) || 1;
   const limit = Number(params.get('limit')) || 20;
 
@@ -90,8 +88,6 @@ export function parseEventFilters(searchParams: URLSearchParams | string): Event
     endDate,
     status,
     when,
-    price,
-    sort,
     page,
     limit,
   };
@@ -193,14 +189,14 @@ export function useEventFilters(debounceMs = 300): UseEventFiltersReturn {
 
   const setPrice = useCallback(
     (price: string | undefined) => {
-      updateUrlParams({ price: price === 'Any price' ? undefined : price }, true);
+      updateUrlParams({ price: undefined }, true);
     },
     [updateUrlParams]
   );
 
   const setSort = useCallback(
     (sort: string | undefined) => {
-      updateUrlParams({ sort: sort === 'Soonest' ? undefined : sort }, false);
+      updateUrlParams({ sort: undefined }, false);
     },
     [updateUrlParams]
   );
@@ -228,8 +224,6 @@ export function useEventFilters(debounceMs = 300): UseEventFiltersReturn {
         parsed.endDate ||
         parsed.status ||
         parsed.when ||
-        parsed.price ||
-        parsed.sort ||
         Boolean(parsed.page && parsed.page > 1)
     );
   }, [parsed]);
