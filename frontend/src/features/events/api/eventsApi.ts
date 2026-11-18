@@ -1,13 +1,15 @@
 import { baseApi } from '@/lib/api/baseApi';
 import type {
+  CreateEventRequest,
   EventDetail,
   EventListQuery,
   EventListResponse,
   TicketTypeTier,
+  UpdateEventRequest,
 } from '../types/event.types';
 
 /**
- * Event discovery and ticket type sub-resource API endpoints.
+ * Event discovery and management API endpoints.
  * Injected dynamically into the central baseApi slice.
  */
 export const eventsApi = baseApi.injectEndpoints({
@@ -24,13 +26,18 @@ export const eventsApi = baseApi.injectEndpoints({
         method: 'GET',
         params: params || {},
       }),
-      providesTags: (result) =>
-        result?.items
-          ? [
-              { type: 'EventList' as const, id: 'LIST' },
-              ...result.items.map((event) => ({ type: 'Event' as const, id: event.id })),
-            ]
-          : [{ type: 'EventList' as const, id: 'LIST' }],
+      providesTags: (result, _error, params) => {
+        const isMine = params && typeof params === 'object' && params.mine;
+        const tagList: Array<{ type: 'Event' | 'EventList' | 'MyEvents'; id: string }> = isMine
+          ? [{ type: 'MyEvents' as const, id: 'LIST' }]
+          : [{ type: 'EventList' as const, id: 'LIST' }];
+
+        if (result?.items) {
+          tagList.push(...result.items.map((event) => ({ type: 'Event' as const, id: event.id })));
+        }
+
+        return tagList;
+      },
     }),
 
     /**
@@ -62,6 +69,79 @@ export const eventsApi = baseApi.injectEndpoints({
         { type: 'TicketType' as const, id: eventId },
       ],
     }),
+
+    /**
+     * Creates a new event record in draft status for an authenticated organizer.
+     *
+     * @param {CreateEventRequest} body Event creation details
+     * @returns {Promise<EventDetail>} Newly created event details
+     */
+    createEvent: builder.mutation<EventDetail, CreateEventRequest>({
+      query: (body) => ({
+        url: '/api/events',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: [
+        { type: 'EventList' as const, id: 'LIST' },
+        { type: 'MyEvents' as const, id: 'LIST' },
+      ],
+    }),
+
+    /**
+     * Updates an existing event's details.
+     *
+     * @param {{ id: string; data: UpdateEventRequest }} params Event ID and modified fields
+     * @returns {Promise<EventDetail>} Updated event record
+     */
+    updateEvent: builder.mutation<EventDetail, { id: string; data: UpdateEventRequest }>({
+      query: ({ id, data }) => ({
+        url: `/api/events/${id}`,
+        method: 'PATCH',
+        body: data,
+      }),
+      invalidatesTags: (_result, _error, { id }) => [
+        { type: 'Event' as const, id },
+        { type: 'EventList' as const, id: 'LIST' },
+        { type: 'MyEvents' as const, id: 'LIST' },
+      ],
+    }),
+
+    /**
+     * Deletes an event in DRAFT status.
+     *
+     * @param {string} id Unique event identifier
+     * @returns {Promise<{ id: string; deleted: boolean }>} Deletion confirmation
+     */
+    deleteEvent: builder.mutation<{ id: string; deleted: boolean }, string>({
+      query: (id) => ({
+        url: `/api/events/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: (_result, _error, id) => [
+        { type: 'Event' as const, id },
+        { type: 'EventList' as const, id: 'LIST' },
+        { type: 'MyEvents' as const, id: 'LIST' },
+      ],
+    }),
+
+    /**
+     * Publishes a draft event, transitioning its lifecycle state to PUBLISHED.
+     *
+     * @param {string} id Unique event identifier
+     * @returns {Promise<EventDetail>} Published event details
+     */
+    publishEvent: builder.mutation<EventDetail, string>({
+      query: (id) => ({
+        url: `/api/events/${id}/publish`,
+        method: 'POST',
+      }),
+      invalidatesTags: (_result, _error, id) => [
+        { type: 'Event' as const, id },
+        { type: 'EventList' as const, id: 'LIST' },
+        { type: 'MyEvents' as const, id: 'LIST' },
+      ],
+    }),
   }),
   overrideExisting: false,
 });
@@ -73,5 +153,8 @@ export const {
   useLazyGetEventQuery,
   useListTicketTypesQuery,
   useLazyListTicketTypesQuery,
+  useCreateEventMutation,
+  useUpdateEventMutation,
+  useDeleteEventMutation,
+  usePublishEventMutation,
 } = eventsApi;
-
