@@ -21,6 +21,23 @@ export interface TicketTypeSummary {
 }
 
 /**
+ * Standalone ticket tier model returned by the event ticket types sub-resource.
+ */
+export interface TicketTypeTier {
+  id: string;
+  eventId: string;
+  name: string;
+  description: string | null;
+  price: string;
+  quantity: number;
+  soldQuantity: number;
+  available: number;
+  purchaseLimit: number | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
  * Event entity representation returned by public discovery and listing endpoints.
  */
 export interface EventSummary {
@@ -44,6 +61,11 @@ export interface EventSummary {
   updatedAt?: string;
   organizer?: EventOrganizer;
   ticketTypesSummary: TicketTypeSummary[];
+  ticketTypes?: TicketTypeTier[];
+  hasSales?: boolean;
+  totalSold?: number;
+  totalCapacity?: number;
+  grossRevenue?: string;
 }
 
 /**
@@ -51,23 +73,6 @@ export interface EventSummary {
  */
 export interface EventDetail extends EventSummary {
   ticketTypesSummary: TicketTypeSummary[];
-}
-
-/**
- * Standalone ticket tier model returned by the event ticket types sub-resource.
- */
-export interface TicketTypeTier {
-  id: string;
-  eventId: string;
-  name: string;
-  description: string | null;
-  price: string;
-  quantity: number;
-  soldQuantity: number;
-  available: number;
-  purchaseLimit: number | null;
-  createdAt: string;
-  updatedAt: string;
 }
 
 /**
@@ -98,3 +103,36 @@ export interface EventListResponse {
   meta: PaginationMeta;
 }
 
+/**
+ * Request payload structure for creating a new event in draft status.
+ */
+export interface CreateEventRequest {
+  title: string;
+  description?: string | null;
+  bannerUrl?: string | null;
+  category: EventCategory;
+  venue: string;
+  city: string;
+  policies?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  startAt: string;
+  endAt: string;
+}
+
+/**
+ * Request payload structure for modifying an existing event.
+ */
+export interface UpdateEventRequest {
+  title?: string;
+  description?: string | null;
+  bannerUrl?: string | null;
+  category?: EventCategory;
+  venue?: string;
+  city?: string;
+  policies?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  startAt?: string;
+  endAt?: string;
+}
