@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { toast } from 'sonner';
-import { Edit2, Plus, Ticket, Trash2, Users, AlertCircle } from 'lucide-react';
+import { Edit2, Plus, Ticket, Trash2 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { TicketTypeForm } from './TicketTypeForm';
 import { useDeleteTicketTypeMutation } from '../api/ticketsApi';
