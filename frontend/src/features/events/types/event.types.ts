@@ -52,6 +52,7 @@ export interface EventSummary {
   location: string;
   latitude: string | null;
   longitude: string | null;
+  policies?: string | null;
   startAt: string;
   endAt: string;
   status: EventStatus;

@@ -31,12 +31,10 @@ export const createTicketTypeSchema = z.object({
       message: 'Price must be greater than or equal to 0',
     }),
   quantity: z
-    .coerce
     .number()
     .int('Quantity must be an integer')
     .min(1, 'Quantity must be at least 1'),
   purchaseLimit: z
-    .coerce
     .number()
     .int('Purchase limit must be an integer')
     .min(1, 'Purchase limit must be at least 1')
@@ -73,13 +71,11 @@ export const updateTicketTypeSchema = z
       })
       .optional(),
     quantity: z
-      .coerce
       .number()
       .int('Quantity must be an integer')
       .min(1, 'Quantity must be at least 1')
       .optional(),
     purchaseLimit: z
-      .coerce
       .number()
       .int('Purchase limit must be an integer')
       .min(1, 'Purchase limit must be at least 1')

@@ -70,14 +70,12 @@ export const createEventSchema = z
       .nullable()
       .or(z.literal('')),
     latitude: z
-      .coerce
       .number()
       .min(-90, 'Latitude must be between -90 and 90')
       .max(90, 'Latitude must be between -90 and 90')
       .optional()
       .nullable(),
     longitude: z
-      .coerce
       .number()
       .min(-180, 'Longitude must be between -180 and 180')
       .max(180, 'Longitude must be between -180 and 180')
@@ -166,14 +164,12 @@ export const updateEventSchema = z
       .nullable()
       .or(z.literal('')),
     latitude: z
-      .coerce
       .number()
       .min(-90, 'Latitude must be between -90 and 90')
       .max(90, 'Latitude must be between -90 and 90')
       .optional()
       .nullable(),
     longitude: z
-      .coerce
       .number()
       .min(-180, 'Longitude must be between -180 and 180')
       .max(180, 'Longitude must be between -180 and 180')
