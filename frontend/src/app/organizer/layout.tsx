@@ -1,18 +1,17 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { RequireRole } from '@/features/auth';
 import { LogoMark } from '@/components/layout/LogoMark';
-import { SidebarNav, Breadcrumbs, UserMenu, ORGANIZER_NAV_ITEMS } from '@/components/navigation';
+import { SidebarNav, UserMenu, ORGANIZER_NAV_ITEMS } from '@/components/navigation';
 import { useTheme } from '@/lib/hooks/useTheme';
 import { ROUTES } from '@/lib/constants/routes';
-import { Sun, Moon, Menu, X, ArrowUpRight } from 'lucide-react';
+import { Sun, Moon, Menu, X } from 'lucide-react';
 
 /**
  * Organizer workspace layout shell enforcing organizer role permissions,
- * rendering responsive sidebar navigation, attendee view portal toggle,
- * theme controls, and breadcrumb hierarchy.
+ * rendering responsive sidebar navigation, theme controls, and core content shell.
  *
  * @param {{ children: React.ReactNode }} props Layout properties
  * @returns {React.ReactElement} Authenticated organizer shell layout
@@ -24,6 +23,127 @@ export default function OrganizerLayout({
 }): React.ReactElement {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { theme, toggleTheme } = useTheme();
+
+  const themeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const splashCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const splashRafRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (splashRafRef.current) {
+        cancelAnimationFrame(splashRafRef.current);
+      }
+    };
+  }, []);
+
+  /**
+   * Toggles theme with expanding circular transition originating
+   * from the toggle button.
+   */
+  const handleToggleTheme = () => {
+    const nextTheme = theme === 'dark' ? 'light' : 'dark';
+    const btn = themeBtnRef.current;
+    const canvas = splashCanvasRef.current;
+
+    if (!btn) {
+      toggleTheme();
+      return;
+    }
+
+    const rect = btn.getBoundingClientRect();
+    const ox = rect.left + rect.width / 2;
+    const oy = rect.top + rect.height / 2;
+
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+
+    const maxRadius =
+      Math.max(
+        Math.hypot(ox, oy),
+        Math.hypot(W - ox, oy),
+        Math.hypot(ox, H - oy),
+        Math.hypot(W - ox, H - oy)
+      ) + 40;
+
+    const doc = document as unknown as {
+      startViewTransition?: (callback: () => void) => {
+        ready: Promise<void>;
+      };
+    };
+
+    if (typeof doc.startViewTransition === 'function') {
+      try {
+        const transition = doc.startViewTransition(() => {
+          toggleTheme();
+        });
+
+        transition.ready
+          .then(() => {
+            document.documentElement.animate(
+              [
+                { clipPath: `circle(0px at ${ox}px ${oy}px)` },
+                { clipPath: `circle(${maxRadius}px at ${ox}px ${oy}px)` },
+              ],
+              {
+                duration: 620,
+                easing: 'cubic-bezier(0.2, 0, 0, 1)',
+                pseudoElement: '::view-transition-new(root)',
+              }
+            );
+          })
+          .catch(() => {
+            toggleTheme();
+          });
+        return;
+      } catch {
+        // Fallback to canvas pulse below if startViewTransition throws
+      }
+    }
+
+    // Fallback: Canvas-based circular pulse animation
+    toggleTheme();
+
+    if (!canvas) return;
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    if (splashRafRef.current) {
+      cancelAnimationFrame(splashRafRef.current);
+    }
+
+    const startTime = performance.now();
+    const duration = 550;
+
+    const animate = (now: number) => {
+      const elapsed = now - startTime;
+      const progress = Math.min(1, elapsed / duration);
+      ctx.clearRect(0, 0, W, H);
+
+      const ease = 1 - Math.pow(1 - progress, 2.5);
+      const currentRadius = maxRadius * ease;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(ox, oy, currentRadius, 0, Math.PI * 2);
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle =
+        nextTheme === 'light'
+          ? `rgba(0, 0, 0, ${0.35 * (1 - progress)})`
+          : `rgba(255, 255, 255, ${0.45 * (1 - progress)})`;
+      ctx.stroke();
+      ctx.restore();
+
+      if (progress < 1) {
+        splashRafRef.current = requestAnimationFrame(animate);
+      } else {
+        ctx.clearRect(0, 0, W, H);
+      }
+    };
+
+    splashRafRef.current = requestAnimationFrame(animate);
+  };
 
   // Close mobile drawer on resize to desktop viewports
   useEffect(() => {
@@ -61,14 +181,14 @@ export default function OrganizerLayout({
                 <LogoMark />
                 <span className="organizer-brand-text">Rally</span>
               </Link>
-              <span className="organizer-badge-pill">ORGANIZER</span>
             </div>
 
             <div className="organizer-top-actions">
               <button
+                ref={themeBtnRef}
                 type="button"
                 className="organizer-icon-btn theme-toggle"
-                onClick={toggleTheme}
+                onClick={handleToggleTheme}
                 aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
                 title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
               >
@@ -109,7 +229,6 @@ export default function OrganizerLayout({
           {/* Content Area */}
           <main id="main-content" className="organizer-main-content">
             <div className="organizer-content-container">
-              <Breadcrumbs className="mb-4" />
               {children}
             </div>
           </main>
@@ -123,6 +242,8 @@ export default function OrganizerLayout({
             aria-hidden="true"
           />
         )}
+
+        <canvas ref={splashCanvasRef} className="water-splash-canvas" aria-hidden="true" />
       </div>
     </RequireRole>
   );

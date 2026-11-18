@@ -1,9 +1,7 @@
 'use client';
 
 import React from 'react';
-import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { ArrowLeft } from 'lucide-react';
 import { useGetEventQuery } from '@/features/events/api/eventsApi';
 import { EventForm } from '@/features/events/components/EventForm';
 import { LoadingState } from '@/components/shared/LoadingState';
@@ -62,14 +60,6 @@ export default function EditEventPage(): React.ReactElement {
       {/* Header */}
       <div className="flex items-center justify-between pb-4 border-b border-[var(--line)]">
         <div>
-          <Link
-            href={ROUTES.ORGANIZER.EVENT_OVERVIEW(eventId)}
-            className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-wider text-[var(--muted)] hover:text-[var(--fg)] mb-2 transition-colors"
-          >
-            <ArrowLeft size={13} />
-            <span>Back to Event Overview</span>
-          </Link>
-
           <h1 className="text-3xl sm:text-4xl font-extrabold font-display uppercase tracking-tight text-[var(--fg)]">
             Edit Event
           </h1>

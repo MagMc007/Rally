@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import {
-  ArrowLeft,
   Calendar,
   DollarSign,
   Edit,
@@ -107,14 +106,6 @@ export default function OrganizerEventOverviewPage(): React.ReactElement {
       {/* Navigation & Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[var(--line)]">
         <div>
-          <Link
-            href={ROUTES.ORGANIZER.EVENTS}
-            className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-wider text-[var(--muted)] hover:text-[var(--fg)] mb-2 transition-colors"
-          >
-            <ArrowLeft size={13} />
-            <span>Back to My Events</span>
-          </Link>
-
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-3xl sm:text-5xl font-extrabold font-display uppercase tracking-tight text-[var(--fg)]">
               {event.title}

@@ -1,9 +1,7 @@
 'use client';
 
 import React from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft } from 'lucide-react';
 import { EventForm } from '@/features/events/components/EventForm';
 import { ROUTES } from '@/lib/constants/routes';
 import type { EventDetail } from '@/features/events/types/event.types';
@@ -29,14 +27,6 @@ export default function NewEventPage(): React.ReactElement {
       {/* Header */}
       <div className="flex items-center justify-between pb-4 border-b border-[var(--line)]">
         <div>
-          <Link
-            href={ROUTES.ORGANIZER.EVENTS}
-            className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-wider text-[var(--muted)] hover:text-[var(--fg)] mb-2 transition-colors"
-          >
-            <ArrowLeft size={13} />
-            <span>Back to My Events</span>
-          </Link>
-
           <h1 className="text-3xl sm:text-4xl font-extrabold font-display uppercase tracking-tight text-[var(--fg)]">
             Create New Event
           </h1>

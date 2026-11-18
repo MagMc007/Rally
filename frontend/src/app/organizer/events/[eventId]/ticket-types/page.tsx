@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { ArrowLeft, ExternalLink, Calendar, MapPin } from 'lucide-react';
+import { ExternalLink, Calendar, MapPin } from 'lucide-react';
 import { useGetEventQuery } from '@/features/events/api/eventsApi';
 import { useListTicketTypesQuery } from '@/features/tickets/api/ticketsApi';
 import { EventStatusBadge } from '@/features/events/components/EventStatusBadge';
@@ -61,16 +61,8 @@ export default function EventTicketTypesPage(): React.ReactElement {
 
   return (
     <div className="max-w-5xl mx-auto space-y-8">
-      {/* Top Header & Breadcrumb */}
+      {/* Top Header */}
       <div className="pb-6 border-b border-[var(--line)]">
-        <Link
-          href={ROUTES.ORGANIZER.EVENT_OVERVIEW(eventId)}
-          className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-wider text-[var(--muted)] hover:text-[var(--fg)] mb-3 transition-colors"
-        >
-          <ArrowLeft size={13} />
-          <span>Back to Event Overview</span>
-        </Link>
-
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2.5">
