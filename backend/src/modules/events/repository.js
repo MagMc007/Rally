@@ -313,6 +313,18 @@ export async function listPublic(
             username: true,
           },
         },
+        ticketTypes: {
+          select: {
+            id: true,
+            name: true,
+            price: true,
+            quantity: true,
+            soldQuantity: true,
+          },
+          orderBy: {
+            createdAt: 'asc',
+          },
+        },
       },
     }),
     db.event.count({ where }),
@@ -353,6 +365,18 @@ export async function listOrganizerEvents(
             id: true,
             name: true,
             username: true,
+          },
+        },
+        ticketTypes: {
+          select: {
+            id: true,
+            name: true,
+            price: true,
+            quantity: true,
+            soldQuantity: true,
+          },
+          orderBy: {
+            createdAt: 'asc',
           },
         },
       },
@@ -396,6 +420,18 @@ export async function listForModeration(
             id: true,
             name: true,
             username: true,
+          },
+        },
+        ticketTypes: {
+          select: {
+            id: true,
+            name: true,
+            price: true,
+            quantity: true,
+            soldQuantity: true,
+          },
+          orderBy: {
+            createdAt: 'asc',
           },
         },
       },

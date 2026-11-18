@@ -213,6 +213,54 @@ describe('Events Service', () => {
       expect(result.events[0].id).toBe('e-mine-1');
     });
 
+    it('should compute ticket aggregates (hasSales, totalSold, totalCapacity, grossRevenue, ticketTypes) on organizer events', async () => {
+      const mockEvents = [
+        {
+          id: 'e-mine-sales',
+          organizerId: 'u-org',
+          status: EVENT_STATUS.PUBLISHED,
+          startAt: new Date(),
+          endAt: new Date(),
+          ticketTypes: [
+            { id: 'tt-vip', name: 'VIP', price: 150, quantity: 20, soldQuantity: 5 },
+            { id: 'tt-reg', name: 'Regular', price: 50, quantity: 100, soldQuantity: 20 },
+          ],
+        },
+      ];
+
+      vi.spyOn(eventRepository, 'listOrganizerEvents').mockResolvedValueOnce({
+        events: mockEvents,
+        total: 1,
+      });
+
+      const result = await eventService.discoverEvents(
+        { mine: true, page: 1, limit: 10 },
+        { id: 'u-org', role: 'ORGANIZER' }
+      );
+
+      const event = result.events[0];
+      expect(event.hasSales).toBe(true);
+      expect(event.totalSold).toBe(25);
+      expect(event.totalCapacity).toBe(120);
+      expect(event.grossRevenue).toBe('1750.00'); // (5 * 150) + (20 * 50) = 750 + 1000 = 1750.00
+      expect(event.ticketTypes).toHaveLength(2);
+      expect(event.ticketTypes[0]).toMatchObject({
+        id: 'tt-vip',
+        name: 'VIP',
+        price: '150.00',
+        quantity: 20,
+        soldQuantity: 5,
+        available: 15,
+      });
+      expect(event.ticketTypesSummary).toHaveLength(2);
+      expect(event.ticketTypesSummary[0]).toMatchObject({
+        id: 'tt-vip',
+        name: 'VIP',
+        price: '150.00',
+        available: 15,
+      });
+    });
+
     it('should reject mine=true if caller is not authenticated', async () => {
       await expect(eventService.discoverEvents({ mine: true }, null)).rejects.toThrow(
         UnauthorizedError

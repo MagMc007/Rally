@@ -125,6 +125,9 @@ describe('Events Routes Integration Tests', () => {
           endAt: new Date(Date.now() + 172800000),
           createdAt: new Date(),
           updatedAt: new Date(),
+          ticketTypes: [
+            { id: 'tt-1', name: 'Standard', price: 100, quantity: 50, soldQuantity: 10 },
+          ],
         },
       ];
 
@@ -140,6 +143,37 @@ describe('Events Routes Integration Tests', () => {
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
       expect(res.body.data[0].id).toBe(eventId);
+      expect(res.body.data[0].hasSales).toBe(true);
+      expect(res.body.data[0].totalSold).toBe(10);
+      expect(res.body.data[0].totalCapacity).toBe(50);
+      expect(res.body.data[0].grossRevenue).toBe('1000.00');
+      expect(res.body.data[0].ticketTypes[0]).toMatchObject({
+        id: 'tt-1',
+        name: 'Standard',
+        price: '100.00',
+        quantity: 50,
+        soldQuantity: 10,
+        available: 40,
+      });
+    });
+
+    it('should support case-insensitive status filtering for organizer events (?mine=true&status=draft)', async () => {
+      mockAuthAs(organizerUser);
+
+      vi.spyOn(eventRepository, 'listOrganizerEvents').mockResolvedValueOnce({
+        events: [],
+        total: 0,
+      });
+
+      const res = await request(app)
+        .get('/api/events?mine=true&status=draft')
+        .set('Authorization', 'Bearer valid-org-token');
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(eventRepository.listOrganizerEvents).toHaveBeenCalledWith(
+        expect.objectContaining({ status: 'DRAFT' })
+      );
     });
 
     it('should return 401 when ?mine=true is queried without a valid token', async () => {

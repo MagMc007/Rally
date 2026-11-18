@@ -224,7 +224,12 @@ export const listEventsQuerySchema = z.object({
   location: z.string().trim().max(255).optional(),
   startDate: z.string().datetime().optional(),
   endDate: z.string().datetime().optional(),
-  status: z.enum(EVENT_STATUSES).optional(),
+  status: z
+    .string()
+    .trim()
+    .transform((val) => val.toUpperCase())
+    .pipe(z.enum(EVENT_STATUSES))
+    .optional(),
   mine: z
     .union([z.boolean(), z.enum(['true', 'false'])])
     .transform((val) => val === true || val === 'true')

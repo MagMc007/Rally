@@ -80,6 +80,22 @@ export function formatEventResponse(event) {
   const city = event.city || '';
   const location = [venue, city].filter(Boolean).join(', ') || event.location || '';
 
+  const ticketTypesList = Array.isArray(event.ticketTypes) ? event.ticketTypes : [];
+  const totalSold = ticketTypesList.reduce(
+    (sum, tt) => sum + Number(tt.soldQuantity ?? 0),
+    0
+  );
+  const totalCapacity = ticketTypesList.reduce(
+    (sum, tt) => sum + Number(tt.quantity ?? 0),
+    0
+  );
+  const hasSales = ticketTypesList.some(
+    (tt) => Number(tt.soldQuantity ?? 0) > 0
+  );
+  const grossRevenue = ticketTypesList
+    .reduce((sum, tt) => sum + Number(tt.soldQuantity ?? 0) * Number(tt.price ?? 0), 0)
+    .toFixed(2);
+
   return {
     id: event.id,
     organizerId: event.organizerId,
@@ -113,17 +129,30 @@ export function formatEventResponse(event) {
           username: event.organizer.username || null,
         }
       : undefined,
-    ticketTypesSummary: Array.isArray(event.ticketTypes)
-      ? event.ticketTypes.map((tt) => ({
-          id: tt.id,
-          name: tt.name,
-          price:
-            tt.price instanceof Prisma.Decimal
-              ? tt.price.toFixed(2)
-              : Number(tt.price).toFixed(2),
-          available: Math.max(0, Number(tt.quantity) - Number(tt.soldQuantity ?? 0)),
-        }))
-      : [],
+    hasSales,
+    totalSold,
+    totalCapacity,
+    grossRevenue,
+    ticketTypes: ticketTypesList.map((tt) => ({
+      id: tt.id,
+      name: tt.name,
+      price:
+        tt.price instanceof Prisma.Decimal
+          ? tt.price.toFixed(2)
+          : Number(tt.price).toFixed(2),
+      quantity: Number(tt.quantity ?? 0),
+      soldQuantity: Number(tt.soldQuantity ?? 0),
+      available: Math.max(0, Number(tt.quantity ?? 0) - Number(tt.soldQuantity ?? 0)),
+    })),
+    ticketTypesSummary: ticketTypesList.map((tt) => ({
+      id: tt.id,
+      name: tt.name,
+      price:
+        tt.price instanceof Prisma.Decimal
+          ? tt.price.toFixed(2)
+          : Number(tt.price).toFixed(2),
+      available: Math.max(0, Number(tt.quantity ?? 0) - Number(tt.soldQuantity ?? 0)),
+    })),
   };
 }
 

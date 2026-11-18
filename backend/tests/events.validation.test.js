@@ -156,6 +156,27 @@ describe('Events Validation Schemas', () => {
       expect(result.data.limit).toBe(15);
       expect(result.data.mine).toBe(true);
     });
+
+    it('should normalize lowercase status to uppercase', () => {
+      const draftResult = listEventsQuerySchema.safeParse({
+        status: 'draft',
+      });
+      expect(draftResult.success).toBe(true);
+      expect(draftResult.data.status).toBe('DRAFT');
+
+      const publishedResult = listEventsQuerySchema.safeParse({
+        status: 'published',
+      });
+      expect(publishedResult.success).toBe(true);
+      expect(publishedResult.data.status).toBe('PUBLISHED');
+    });
+
+    it('should reject invalid status strings', () => {
+      const result = listEventsQuerySchema.safeParse({
+        status: 'non_existent_status',
+      });
+      expect(result.success).toBe(false);
+    });
   });
 
   describe('eventIdParamSchema', () => {
