@@ -21,39 +21,6 @@ export interface TicketTypeSummary {
 }
 
 /**
- * Event entity representation returned by public discovery and listing endpoints.
- */
-export interface EventSummary {
-  id: string;
-  organizerId: string;
-  title: string;
-  description: string | null;
-  bannerUrl: string | null;
-  category: EventCategory;
-  venue: string;
-  city: string;
-  location: string;
-  latitude: string | null;
-  longitude: string | null;
-  startAt: string;
-  endAt: string;
-  status: EventStatus;
-  moderationStatus: ModerationStatus;
-  moderationReason?: string | null;
-  createdAt: string;
-  updatedAt?: string;
-  organizer?: EventOrganizer;
-  ticketTypesSummary: TicketTypeSummary[];
-}
-
-/**
- * Comprehensive event detail record including full organizer projection and tiers summary.
- */
-export interface EventDetail extends EventSummary {
-  ticketTypesSummary: TicketTypeSummary[];
-}
-
-/**
  * Standalone ticket tier model returned by the event ticket types sub-resource.
  */
 export interface TicketTypeTier {
@@ -68,6 +35,45 @@ export interface TicketTypeTier {
   purchaseLimit: number | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/**
+ * Event entity representation returned by public discovery and listing endpoints.
+ */
+export interface EventSummary {
+  id: string;
+  organizerId: string;
+  title: string;
+  description: string | null;
+  bannerUrl: string | null;
+  category: EventCategory;
+  venue: string;
+  city: string;
+  location: string;
+  latitude: string | null;
+  longitude: string | null;
+  policies?: string | null;
+  startAt: string;
+  endAt: string;
+  status: EventStatus;
+  moderationStatus: ModerationStatus;
+  moderationReason?: string | null;
+  createdAt: string;
+  updatedAt?: string;
+  organizer?: EventOrganizer;
+  ticketTypesSummary: TicketTypeSummary[];
+  ticketTypes?: TicketTypeTier[];
+  hasSales?: boolean;
+  totalSold?: number;
+  totalCapacity?: number;
+  grossRevenue?: string;
+}
+
+/**
+ * Comprehensive event detail record including full organizer projection and tiers summary.
+ */
+export interface EventDetail extends EventSummary {
+  ticketTypesSummary: TicketTypeSummary[];
 }
 
 /**
@@ -98,3 +104,36 @@ export interface EventListResponse {
   meta: PaginationMeta;
 }
 
+/**
+ * Request payload structure for creating a new event in draft status.
+ */
+export interface CreateEventRequest {
+  title: string;
+  description?: string | null;
+  bannerUrl?: string | null;
+  category: EventCategory;
+  venue: string;
+  city: string;
+  policies?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  startAt: string;
+  endAt: string;
+}
+
+/**
+ * Request payload structure for modifying an existing event.
+ */
+export interface UpdateEventRequest {
+  title?: string;
+  description?: string | null;
+  bannerUrl?: string | null;
+  category?: EventCategory;
+  venue?: string;
+  city?: string;
+  policies?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  startAt?: string;
+  endAt?: string;
+}

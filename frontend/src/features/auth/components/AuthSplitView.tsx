@@ -299,7 +299,7 @@ export function AuthSplitView({ initialMode }: AuthSplitViewProps): React.ReactE
     }
 
     try {
-      await login({
+      const response = await login({
         email: email.trim().toLowerCase(),
         password: password.trim(),
       }).unwrap();
@@ -308,7 +308,11 @@ export function AuthSplitView({ initialMode }: AuthSplitViewProps): React.ReactE
       toast.success('Signed in successfully');
       setTimeout(() => {
         setSuccessMessage(null);
-        router.push(getTargetRedirect());
+        if (response?.user?.role === 'ORGANIZER') {
+          router.push(ROUTES.ORGANIZER.DASHBOARD);
+        } else {
+          router.push(getTargetRedirect());
+        }
       }, 500);
     } catch (err: unknown) {
       const apiError = err as { data?: { error?: { message?: string } }; message?: string };
