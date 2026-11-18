@@ -220,9 +220,55 @@ a {
 }
 
 .pill:hover {
-  background: var(--rainbow);
-  color: var(--on-rainbow);
-  border-color: transparent;
+  background: var(--rainbow) !important;
+  background-size: 200% 200% !important;
+  animation: rainbowFlow 3s ease infinite !important;
+  color: var(--on-rainbow) !important;
+  border-color: transparent !important;
+  box-shadow: 0 4px 18px rgba(255, 77, 141, 0.35) !important;
+}
+
+/* ---------- Rainbow Gradient Flow Animation & Button Invariant System ---------- */
+@keyframes rainbowFlow {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.bg-\[var\(--fg\)\] {
+  background-color: var(--fg) !important;
+}
+
+.text-\[var\(--bg\)\] {
+  color: var(--bg) !important;
+}
+
+.text-\[var\(--bg\)\] svg {
+  color: var(--bg) !important;
+  stroke: currentColor;
+}
+
+.hover\:bg-\[var\(--rainbow\)\]:hover {
+  background: var(--rainbow) !important;
+  background-size: 200% 200% !important;
+  animation: rainbowFlow 3s ease infinite !important;
+  border-color: transparent !important;
+  box-shadow: 0 4px 18px rgba(255, 77, 141, 0.35) !important;
+}
+
+.hover\:text-\[var\(--on-rainbow\)\]:hover {
+  color: var(--on-rainbow) !important;
+}
+
+.hover\:text-\[var\(--on-rainbow\)\]:hover svg {
+  color: var(--on-rainbow) !important;
+  stroke: currentColor;
 }
 
 /* ---------- Navbar Specifications ---------- */
@@ -2808,7 +2854,20 @@ footer {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  min-height: calc(100vh - 61px);
+  position: sticky;
+  top: 61px;
+  height: calc(100vh - 61px);
+  overflow-y: auto;
+  align-self: flex-start;
+}
+
+.organizer-sidebar::-webkit-scrollbar {
+  width: 3px;
+}
+
+.organizer-sidebar::-webkit-scrollbar-thumb {
+  background: var(--line);
+  border-radius: 9999px;
 }
 
 .organizer-sidebar-nav {
@@ -3075,7 +3134,20 @@ footer {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  min-height: calc(100vh - 61px);
+  position: sticky;
+  top: 61px;
+  height: calc(100vh - 61px);
+  overflow-y: auto;
+  align-self: flex-start;
+}
+
+.admin-sidebar::-webkit-scrollbar {
+  width: 3px;
+}
+
+.admin-sidebar::-webkit-scrollbar-thumb {
+  background: var(--line);
+  border-radius: 9999px;
 }
 
 .admin-sidebar-nav {

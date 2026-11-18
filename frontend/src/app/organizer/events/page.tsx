@@ -130,7 +130,7 @@ function OrganizerEventsContent(): React.ReactElement {
           {activeStatus === 'ALL' ? (
             <Link
               href={ROUTES.ORGANIZER.CREATE_EVENT}
-              className="px-5 py-2.5 rounded-full bg-[var(--fg)] text-[var(--bg)] font-mono text-xs uppercase font-bold tracking-wider hover:opacity-90 inline-flex items-center gap-1.5 transition-all shadow-md"
+              className="px-5 py-2.5 rounded-full bg-[var(--fg)] text-[var(--bg)] font-mono text-xs uppercase font-bold tracking-wider hover:bg-[var(--rainbow)] hover:text-[var(--on-rainbow)] inline-flex items-center gap-1.5 transition-all shadow-md"
             >
               <Plus size={14} />
               <span>Create First Event</span>
