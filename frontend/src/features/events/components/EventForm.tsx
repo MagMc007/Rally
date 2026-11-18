@@ -162,9 +162,9 @@ export function EventForm({
           <span className="font-mono text-xs uppercase tracking-wider text-sky-400 font-bold">
             General Info
           </span>
-          <h2 className="text-2xl font-extrabold font-display uppercase tracking-tight text-[var(--fg)] mt-0.5">
+          <h4 className="text-2xl font-extrabold font-display uppercase tracking-tight text-[var(--fg)] mt-0.5">
             Basic Event Details
-          </h2>
+          </h4>
         </div>
 
         {/* Title */}
@@ -268,9 +268,9 @@ export function EventForm({
           <span className="font-mono text-xs uppercase tracking-wider text-sky-400 font-bold">
             Schedule & Location
           </span>
-          <h2 className="text-2xl font-extrabold font-display uppercase tracking-tight text-[var(--fg)] mt-0.5">
-            Venue in Ethiopia (Africa/Addis_Ababa)
-          </h2>
+          <h4 className="text-2xl font-extrabold font-display uppercase tracking-tight text-[var(--fg)] mt-0.5">
+            Venue in Ethiopia
+          </h4>
         </div>
 
         {/* Start & End Dates */}
@@ -340,53 +340,6 @@ export function EventForm({
             )}
           </div>
         </div>
-
-        {/* Optional Coordinates */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-          <div>
-            <label className="block text-[11px] font-mono uppercase tracking-wider text-[var(--muted)] mb-1">
-              Latitude (Optional, -90 to 90)
-            </label>
-            <input
-              type="number"
-              step="any"
-              disabled={isCompleted || isSubmitting}
-              placeholder="9.0123"
-              className="w-full px-3.5 py-2 rounded-xl bg-[var(--bg)] border border-[var(--line)] text-xs font-mono text-[var(--fg)] focus:outline-none focus:border-[var(--fg)] disabled:opacity-50"
-              {...register('latitude', {
-                setValueAs: (v) =>
-                  v === '' || v === null || v === undefined || Number.isNaN(Number(v))
-                    ? null
-                    : Number(v),
-              })}
-            />
-            {errors.latitude && (
-              <p className="mt-1 text-xs font-mono text-rose-400">{errors.latitude.message}</p>
-            )}
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-mono uppercase tracking-wider text-[var(--muted)] mb-1">
-              Longitude (Optional, -180 to 180)
-            </label>
-            <input
-              type="number"
-              step="any"
-              disabled={isCompleted || isSubmitting}
-              placeholder="38.7567"
-              className="w-full px-3.5 py-2 rounded-xl bg-[var(--bg)] border border-[var(--line)] text-xs font-mono text-[var(--fg)] focus:outline-none focus:border-[var(--fg)] disabled:opacity-50"
-              {...register('longitude', {
-                setValueAs: (v) =>
-                  v === '' || v === null || v === undefined || Number.isNaN(Number(v))
-                    ? null
-                    : Number(v),
-              })}
-            />
-            {errors.longitude && (
-              <p className="mt-1 text-xs font-mono text-rose-400">{errors.longitude.message}</p>
-            )}
-          </div>
-        </div>
       </div>
 
       {/* Section 3: Admission Policies */}
@@ -395,9 +348,9 @@ export function EventForm({
           <span className="font-mono text-xs uppercase tracking-wider text-sky-400 font-bold">
             Guidelines
           </span>
-          <h2 className="text-2xl font-extrabold font-display uppercase tracking-tight text-[var(--fg)] mt-0.5">
+          <h4 className="text-2xl font-extrabold font-display uppercase tracking-tight text-[var(--fg)] mt-0.5">
             Admission & Entry Policies
-          </h2>
+          </h4>
         </div>
 
         <div>

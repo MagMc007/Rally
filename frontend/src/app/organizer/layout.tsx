@@ -65,15 +65,6 @@ export default function OrganizerLayout({
             </div>
 
             <div className="organizer-top-actions">
-              <Link
-                href={ROUTES.EXPLORE}
-                className="organizer-attendee-view-btn"
-                title="Switch to Attendee Portal"
-              >
-                <span>ATTENDEE VIEW</span>
-                <ArrowUpRight size={13} />
-              </Link>
-
               <button
                 type="button"
                 className="organizer-icon-btn theme-toggle"
