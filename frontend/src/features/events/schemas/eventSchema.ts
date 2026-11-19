@@ -119,6 +119,26 @@ export const createEventSchema = z
 export type CreateEventFormValues = z.infer<typeof createEventSchema>;
 
 /**
+ * Normalizes an HTML `datetime-local` value into a full ISO 8601 datetime so it
+ * satisfies the strict `.datetime()` checks in `createEventSchema`.
+ *
+ * `datetime-local` inputs expose values such as `2026-11-20T09:00` (rendered by
+ * the browser as DD/MM/YYYY HH:MM AM/PM) which have no seconds and no timezone,
+ * so they are rejected by the API schema before the form's submit handler can
+ * convert them. Values that are already ISO 8601 are left untouched, and empty
+ * or unparseable values are passed through so the schema can still surface its
+ * own field-level ("required" / "valid ISO 8601") error messages.
+ *
+ * @param {string} value Raw datetime-local (or ISO) string from the form
+ * @returns {string} ISO 8601 datetime string, or the original value if invalid
+ */
+export function normalizeDateTimeInput(value: string): string {
+  if (!value) return value;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? value : parsed.toISOString();
+}
+
+/**
  * Validates event update input payload.
  */
 export const updateEventSchema = z

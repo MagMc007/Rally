@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   createEventSchema,
   updateEventSchema,
+  normalizeDateTimeInput,
   EVENT_CATEGORIES,
 } from './eventSchema';
 
@@ -165,6 +166,38 @@ describe('createEventSchema', () => {
         const endIssue = result.error.issues.find((i) => i.path.includes('endAt'));
         expect(endIssue?.message).toMatch(/must be after start time/i);
       }
+    });
+
+    describe('datetime-local form values', () => {
+      const startLocal = '2099-01-15T09:00';
+      const endLocal = '2099-01-15T17:00';
+
+      it('rejects raw datetime-local strings (the strict API schema is unchanged)', () => {
+        const result = createEventSchema.safeParse({
+          ...validPayload,
+          startAt: startLocal,
+          endAt: endLocal,
+        });
+        expect(result.success).toBe(false);
+      });
+
+      it('normalizes datetime-local strings into ISO 8601 datetimes the schema accepts', () => {
+        expect(normalizeDateTimeInput(startLocal)).toBe(new Date(startLocal).toISOString());
+
+        const result = createEventSchema.safeParse({
+          ...validPayload,
+          startAt: normalizeDateTimeInput(startLocal),
+          endAt: normalizeDateTimeInput(endLocal),
+        });
+        expect(result.success).toBe(true);
+      });
+
+      it('leaves ISO strings untouched and passes invalid/empty values through', () => {
+        const iso = '2099-01-15T09:00:00.000Z';
+        expect(normalizeDateTimeInput(iso)).toBe(iso);
+        expect(normalizeDateTimeInput('not-a-date')).toBe('not-a-date');
+        expect(normalizeDateTimeInput('')).toBe('');
+      });
     });
   });
 
