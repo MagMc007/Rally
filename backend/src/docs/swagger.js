@@ -5710,6 +5710,14 @@ export const swaggerSpec = {
             example: 75,
             description: 'Live available capacity remaining for purchase',
           },
+          maxPurchasable: {
+            type: 'integer',
+            minimum: 0,
+            maximum: 10,
+            example: 4,
+            description:
+              'Maximum tickets this caller can put on one order, after stock, the per-order cap of 10, and remaining personal purchaseLimit',
+          },
           purchaseLimit: {
             type: 'integer',
             nullable: true,

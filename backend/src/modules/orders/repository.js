@@ -177,6 +177,46 @@ export async function getUserPurchasedAndHeldQuantity(userId, ticketTypeId, db =
 }
 
 /**
+ * Batch variant of getUserPurchasedAndHeldQuantity. Computes the cumulative
+ * quantity of tickets a user has purchased (PAID) or is holding (unexpired
+ * PENDING) for several ticket tiers in a single groupBy query.
+ *
+ * @param {string} userId UUID of the user
+ * @param {string[]} ticketTypeIds UUIDs of the ticket tiers
+ * @param {object} [db=prisma] Database client or transaction instance
+ * @returns {Promise<Map<string, number>>} Map of ticketTypeId to quantity count
+ */
+export async function getUserPurchasedAndHeldQuantitiesByEvent(userId, ticketTypeIds, db = prisma) {
+  if (ticketTypeIds.length === 0) {
+    return new Map();
+  }
+
+  const groups = await db.order.groupBy({
+    by: ['ticketTypeId'],
+    _sum: {
+      quantity: true,
+    },
+    where: {
+      userId,
+      ticketTypeId: {
+        in: ticketTypeIds,
+      },
+      OR: [
+        { status: 'PAID' },
+        {
+          status: 'PENDING',
+          expiresAt: {
+            gt: new Date(),
+          },
+        },
+      ],
+    },
+  });
+
+  return new Map(groups.map((group) => [group.ticketTypeId, group._sum.quantity || 0]));
+}
+
+/**
  * Inserts a new order record into the database.
  *
  * @param {object} data
@@ -294,6 +334,7 @@ export default {
   listByUserId,
   findUnexpiredPendingOrder,
   getUserPurchasedAndHeldQuantity,
+  getUserPurchasedAndHeldQuantitiesByEvent,
   create,
   updateStatus,
   cancelPendingOrder,

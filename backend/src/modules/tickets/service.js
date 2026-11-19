@@ -29,14 +29,21 @@ import {
   renderQrBuffer,
 } from './qr.js';
 
+/** Maximum number of tickets allowed on a single order (mirrors createOrderSchema). */
+const PER_ORDER_TICKET_CAP = 10;
+
 /**
  * Formats a raw database ticket type record into a client-safe response object.
- * Serializes Decimal price to two-decimal string and calculates availability.
+ * Serializes Decimal price to two-decimal string, calculates availability, and
+ * computes the maximum quantity the current caller may add to a single order.
  *
  * @param {object} ticketType
+ * @param {object} [options]
+ * @param {number} [options.userPurchasedAndHeld] Quantity already paid/held by an authenticated caller
+ * @param {number} [options.maxPurchasable] Explicit override for computed value
  * @returns {object|null}
  */
-export function formatTicketTypeResponse(ticketType) {
+export function formatTicketTypeResponse(ticketType, options = {}) {
   if (!ticketType) return null;
 
   const priceStr =
@@ -48,6 +55,22 @@ export function formatTicketTypeResponse(ticketType) {
   const soldQuantity = Number(ticketType.soldQuantity ?? 0);
   const available = Math.max(0, quantity - soldQuantity);
 
+  const purchaseLimitValue = ticketType.purchaseLimit;
+  const purchaseLimit =
+    purchaseLimitValue === null || purchaseLimitValue === undefined
+      ? null
+      : Number(purchaseLimitValue);
+
+  let remainingLimit = PER_ORDER_TICKET_CAP;
+  if (purchaseLimit > 0) {
+    remainingLimit = Math.max(0, purchaseLimit - (options.userPurchasedAndHeld ?? 0));
+  }
+
+  const maxPurchasable =
+    typeof options.maxPurchasable === 'number'
+      ? options.maxPurchasable
+      : Math.max(0, Math.min(available, PER_ORDER_TICKET_CAP, remainingLimit));
+
   return {
     id: ticketType.id,
     eventId: ticketType.eventId,
@@ -57,6 +80,7 @@ export function formatTicketTypeResponse(ticketType) {
     quantity,
     soldQuantity,
     available,
+    maxPurchasable,
     purchaseLimit: ticketType.purchaseLimit ?? null,
     createdAt:
       ticketType.createdAt instanceof Date
@@ -154,7 +178,23 @@ export async function listTicketTypes({ eventId, callerUser }) {
   }
 
   const ticketTypes = await ticketRepository.findManyByEventId(eventId);
-  return ticketTypes.map(formatTicketTypeResponse);
+
+  let userCountsMap = new Map();
+  if (callerUser?.id && ticketTypes.length > 0) {
+    const ticketTypeIds = ticketTypes.map((ticketType) => ticketType.id);
+    userCountsMap = await orderRepository.getUserPurchasedAndHeldQuantitiesByEvent(
+      callerUser.id,
+      ticketTypeIds
+    );
+  }
+
+  return ticketTypes.map((ticketType) =>
+    callerUser?.id
+      ? formatTicketTypeResponse(ticketType, {
+          userPurchasedAndHeld: userCountsMap.get(ticketType.id) || 0,
+        })
+      : formatTicketTypeResponse(ticketType)
+  );
 }
 
 /**
