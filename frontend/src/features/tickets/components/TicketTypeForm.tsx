@@ -154,7 +154,7 @@ export function TicketTypeForm({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && !isSubmitting && onClose()}>
-      <DialogContent className="max-w-lg bg-[var(--surface)] border border-[var(--line)] rounded-3xl p-6 sm:p-8 text-[var(--fg)] shadow-2xl">
+      <DialogContent className="max-w-lg max-h-[calc(100vh-2rem)] overflow-y-auto overscroll-contain bg-[var(--surface)] border border-[var(--line)] rounded-3xl p-6 sm:p-8 text-[var(--fg)] shadow-2xl">
         <DialogHeader>
           <div className="flex items-center gap-2 mb-1">
             <span className="p-1.5 rounded-lg bg-[var(--fg)] text-[var(--bg)]">
@@ -165,8 +165,8 @@ export function TicketTypeForm({
             </span>
           </div>
 
-          <DialogTitle className="text-2xl font-extrabold font-display uppercase tracking-tight text-[var(--fg)]">
-            {isEdit ? `Edit: ${initialData.name}` : 'Configure Ticket Tier'}
+          <DialogTitle asChild className="text-lg sm:text-lg font-bold">
+            <h3>{isEdit ? `Edit: ${initialData.name}` : 'Configure Ticket Tier'}</h3>
           </DialogTitle>
           <DialogDescription className="text-xs text-[var(--muted)]">
             Define ticket naming, Ethiopian Birr pricing (or free admission), overall capacity, and
@@ -255,7 +255,7 @@ export function TicketTypeForm({
           {/* Purchase Limit */}
           <div>
             <label className="block text-xs font-mono uppercase tracking-wider text-[var(--muted)] mb-1">
-              Purchase Limit per Order (Optional)
+              Purchase Limit per Order
             </label>
             <input
               type="number"

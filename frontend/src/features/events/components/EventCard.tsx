@@ -52,7 +52,7 @@ function getGradientTheme(category: string, id: string): { c1: string; c2: strin
 /**
  * Event card item strictly implementing the draft UI and screenshot specifications.
  * Features glowing colorful orb backgrounds, category pill chip, dual-line date badge,
- * venue/city metadata, and transparent price tags.
+ * and venue/city metadata.
  *
  * @param {EventCardProps} props Component properties containing event data
  * @returns {React.ReactElement} Discoverable event card item
@@ -71,32 +71,6 @@ export function EventCard({ event }: EventCardProps): React.ReactElement {
   const displayCategory = CATEGORY_DISPLAY_MAP[rawCat] || event.category;
   const gradient = getGradientTheme(event.category, event.id);
   const bannerUrl = event.bannerUrl || (event as { banner_url?: string | null }).banner_url;
-
-  // Compute price tag
-  let priceDisplay = 'Tickets Available';
-  const customEvent = event as unknown as { priceDisplay?: string; minPrice?: number; isFewLeft?: boolean };
-  if (customEvent.priceDisplay) {
-    priceDisplay = customEvent.priceDisplay;
-  } else if (customEvent.minPrice !== undefined) {
-    const min = Number(customEvent.minPrice);
-    priceDisplay = min === 0 ? 'Free' : `From ETB ${min.toLocaleString()}`;
-  } else if (event.ticketTypesSummary && event.ticketTypesSummary.length > 0) {
-    const prices = event.ticketTypesSummary.map((t) => Number(t.price)).filter((p) => !isNaN(p));
-    if (prices.length > 0) {
-      const min = Math.min(...prices);
-      priceDisplay = min === 0 ? 'Free' : `From ETB ${min.toLocaleString()}`;
-    }
-  }
-
-  const isClosed = event.status === 'CLOSED';
-  const isCompleted = event.status === 'COMPLETED';
-  const isFewLeft =
-    customEvent.isFewLeft ||
-    Boolean(
-      event.ticketTypesSummary &&
-        event.ticketTypesSummary.length > 0 &&
-        event.ticketTypesSummary.some((t) => t.available > 0 && t.available <= 15)
-    );
 
   return (
     <Link href={ROUTES.EVENT_DETAIL(event.id)} className="block no-underline">
@@ -150,19 +124,6 @@ export function EventCard({ event }: EventCardProps): React.ReactElement {
                 {dateFormatted} · {timeFormatted}
               </span>
             </div>
-          </div>
-
-          <div className="event-card-footer">
-            <span className="event-price-tag">{priceDisplay}</span>
-            {isClosed ? (
-              <span className="font-mono text-[10px] text-rose-400 uppercase font-bold">Sold Out</span>
-            ) : isCompleted ? (
-              <span className="font-mono text-[10px] text-[var(--muted)] uppercase">Ended</span>
-            ) : isFewLeft ? (
-              <span className="font-mono text-[10px] tracking-wider text-amber-500 uppercase font-bold">
-                FEW LEFT
-              </span>
-            ) : null}
           </div>
         </div>
       </div>

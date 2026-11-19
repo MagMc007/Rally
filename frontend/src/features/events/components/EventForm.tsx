@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
@@ -9,12 +9,32 @@ import { Image as ImageIcon, AlertTriangle, Lock } from 'lucide-react';
 import { toZonedDate } from '@/lib/utils/date';
 import {
   createEventSchema,
+  normalizeDateTimeInput,
   EVENT_CATEGORIES,
   type CreateEventFormValues,
 } from '../schemas/eventSchema';
 import { useCreateEventMutation, useUpdateEventMutation } from '../api/eventsApi';
 import type { EventDetail } from '../types/event.types';
 import type { ApiError } from '@/types/api';
+
+const apiEventResolver = zodResolver(createEventSchema);
+
+/**
+ * Form-specific resolver. The date inputs are `datetime-local` fields, so they
+ * hold local `yyyy-MM-ddTHH:mm` strings while the API schema requires full ISO
+ * 8601 datetimes. Normalize just those two fields before delegating to the
+ * strict schema, keeping all validation rules and error messages unchanged.
+ */
+const eventFormResolver: Resolver<CreateEventFormValues> = (values, context, options) =>
+  apiEventResolver(
+    {
+      ...values,
+      startAt: normalizeDateTimeInput(values.startAt),
+      endAt: normalizeDateTimeInput(values.endAt),
+    },
+    context,
+    options
+  );
 
 export interface EventFormProps {
   initialData?: EventDetail;
@@ -84,7 +104,7 @@ export function EventForm({
     setError,
     formState: { errors },
   } = useForm<CreateEventFormValues>({
-    resolver: zodResolver(createEventSchema),
+    resolver: eventFormResolver,
     defaultValues,
   });
 

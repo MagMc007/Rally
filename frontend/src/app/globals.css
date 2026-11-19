@@ -3790,7 +3790,6 @@ footer {
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
-  margin-bottom: 1.25rem;
 }
 
 .event-meta-line {
@@ -3804,21 +3803,6 @@ footer {
 .meta-icon {
   flex-shrink: 0;
   opacity: 0.75;
-}
-
-.event-card-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-top: 0.85rem;
-  border-top: 1px solid var(--line);
-}
-
-.event-price-tag {
-  font-family: var(--font-mono);
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--fg);
 }
 
 @media (max-width: 960px) {

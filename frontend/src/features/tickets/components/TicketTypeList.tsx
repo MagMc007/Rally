@@ -80,9 +80,9 @@ export function TicketTypeList({
           <span className="font-mono text-xs uppercase tracking-wider text-sky-400 font-bold">
             Inventory & Tiers
           </span>
-          <h2 className="text-2xl font-extrabold font-display uppercase tracking-tight text-[var(--fg)] mt-0.5">
+          <h3 className="text-2xl font-extrabold font-display uppercase tracking-tight text-[var(--fg)] mt-0.5">
             Ticket Tiers ({ticketTypes.length})
-          </h2>
+          </h3>
           <p className="text-xs text-[var(--muted)] mt-1">
             Configure admission tiers, pricing in ETB, overall capacity, and maximum tickets per
             order.
