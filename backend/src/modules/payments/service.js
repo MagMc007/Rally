@@ -19,6 +19,8 @@ import {
   AppError,
 } from '../../utils/errors.js';
 import { logger } from '../../utils/logger.js';
+import { env } from '../../config/env.js';
+import { chapaConfig } from '../../config/chapa.js';
 import {
   PAYMENT_STATUS,
   REFUND_STATUS,
@@ -29,6 +31,29 @@ import {
   REFUND_CUTOFF_HOURS_BEFORE_EVENT,
   DEFAULT_REFUND_BATCH_SIZE,
 } from './constants.js';
+
+/**
+ * Builds the Chapa hosted-checkout return URL for a specific order.
+ * Uses FRONTEND_URL + /orders/:orderId?checkout=returned so the attendee
+ * lands on the matching confirmation page. Falls back to CHAPA_RETURN_URL
+ * when FRONTEND_URL is missing or blank.
+ *
+ * @param {string} orderId
+ * @param {string} [frontendUrl=env.FRONTEND_URL]
+ * @returns {string}
+ */
+export function buildChapaReturnUrl(orderId, frontendUrl = env.FRONTEND_URL) {
+  const frontendBase =
+    typeof frontendUrl === 'string' && frontendUrl.trim()
+      ? frontendUrl.replace(/\/+$/, '')
+      : '';
+
+  if (!frontendBase) {
+    return chapaConfig.returnUrl;
+  }
+
+  return `${frontendBase}/orders/${orderId}?checkout=returned`;
+}
 
 /**
  * Calculates platform commission and net organizer revenue using precise decimal arithmetic.
@@ -249,6 +274,7 @@ export async function initiatePayment({ userId, email, name, orderId, auditConte
     firstName: payerFirstName,
     lastName: payerLastName,
     txRef,
+    returnUrl: buildChapaReturnUrl(orderId),
     customization: {
       title: eventTitle,
       description: `Payment for ${order.quantity} ticket(s) - ${order.ticketType?.name || 'General Admission'}`,
@@ -1518,6 +1544,7 @@ registerCancellationSubscriber(handleEventCancellationRefunds);
 export default {
   calculateFees,
   generateTransactionReference,
+  buildChapaReturnUrl,
   formatPaymentResponse,
   initiatePayment,
   getPaymentById,

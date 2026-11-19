@@ -9,6 +9,7 @@ import {
   sanitizeChapaError,
   ChapaApiError,
 } from '../src/integrations/chapa/client.js';
+import { chapaConfig } from '../src/config/chapa.js';
 
 describe('Chapa API Integration Client', () => {
   beforeEach(() => {
@@ -85,6 +86,37 @@ describe('Chapa API Integration Client', () => {
       expect(parsedBody.last_name).toBe('Bikila');
       expect(parsedBody.tx_ref).toBe('rally_order_123_abc');
       expect(parsedBody.customization.title).toBe('Marathon Ticket');
+      expect(parsedBody.return_url).toBe(chapaConfig.returnUrl);
+    });
+
+    it('should send an explicit returnUrl instead of the configured default', async () => {
+      const mockFetch = vi.fn().mockResolvedValue({
+        ok: true,
+        headers: new Headers({ 'content-type': 'application/json' }),
+        json: async () => ({
+          message: 'Hosted Link',
+          status: 'success',
+          data: {
+            checkout_url: 'https://checkout.chapa.co/checkout/payment/mock-checkout-hash',
+          },
+        }),
+      });
+
+      setFetchOverride(mockFetch);
+
+      const perOrderReturnUrl =
+        'http://localhost:3000/orders/order-uuid-1?checkout=returned';
+
+      await initializePayment({
+        amount: 100,
+        email: 'buyer@example.com',
+        txRef: 'rally_order_override',
+        returnUrl: perOrderReturnUrl,
+      });
+
+      const parsedBody = JSON.parse(mockFetch.mock.calls[0][1].body);
+      expect(parsedBody.return_url).toBe(perOrderReturnUrl);
+      expect(parsedBody.return_url).not.toBe(chapaConfig.returnUrl);
     });
 
     it('should throw ChapaApiError when gateway returns non-200 HTTP status', async () => {
