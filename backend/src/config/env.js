@@ -58,6 +58,7 @@ const envSchema = z.object({
   CHAPA_CALLBACK_URL: isTest
     ? z.string().default('http://localhost:5000/api/payments/callback')
     : z.string().url('CHAPA_CALLBACK_URL must be a valid URL'),
+  // Fallback only; live checkouts send a per-order URL built from FRONTEND_URL
   CHAPA_RETURN_URL: isTest
     ? z.string().default('http://localhost:3000/orders/confirmation')
     : z.string().url('CHAPA_RETURN_URL must be a valid URL'),

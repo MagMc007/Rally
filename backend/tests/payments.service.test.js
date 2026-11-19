@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import {
   calculateFees,
   generateTransactionReference,
+  buildChapaReturnUrl,
   formatPaymentResponse,
   initiatePayment,
   getPaymentById,
@@ -10,6 +11,8 @@ import {
 import * as paymentRepository from '../src/modules/payments/repository.js';
 import * as orderRepository from '../src/modules/orders/repository.js';
 import * as chapaClient from '../src/integrations/chapa/client.js';
+import { env } from '../src/config/env.js';
+import { chapaConfig } from '../src/config/chapa.js';
 import {
   NotFoundError,
   ForbiddenError,
@@ -45,6 +48,19 @@ describe('Payments Service & Fee Logic', () => {
       const { platformFee, organizerAmount } = calculateFees('200.00', 7.5);
       expect(platformFee.toString()).toBe('15');
       expect(organizerAmount.toString()).toBe('185');
+    });
+  });
+
+  describe('buildChapaReturnUrl', () => {
+    it('should strip trailing slashes from FRONTEND_URL and include the order id', () => {
+      expect(buildChapaReturnUrl('order-abc', 'http://localhost:3000/')).toBe(
+        'http://localhost:3000/orders/order-abc?checkout=returned'
+      );
+    });
+
+    it('should fall back to CHAPA_RETURN_URL when FRONTEND_URL is blank', () => {
+      expect(buildChapaReturnUrl('order-abc', '')).toBe(chapaConfig.returnUrl);
+      expect(buildChapaReturnUrl('order-abc', '   ')).toBe(chapaConfig.returnUrl);
     });
   });
 
@@ -204,6 +220,40 @@ describe('Payments Service & Fee Logic', () => {
           email: 'buyer@example.com',
           firstName: 'Abebe',
           lastName: 'Bikila',
+          returnUrl: `${env.FRONTEND_URL.replace(/\/+$/, '')}/orders/${mockOrder.id}?checkout=returned`,
+        })
+      );
+    });
+
+    it('should send a per-order return URL matching /orders/:id?checkout=returned', async () => {
+      orderRepository.findById.mockResolvedValue(mockOrder);
+      paymentRepository.getDatabaseTime.mockResolvedValue(new Date());
+      paymentRepository.getPlatformFeePercent.mockResolvedValue(5.0);
+      paymentRepository.findPendingByOrderId.mockResolvedValue(null);
+      paymentRepository.createPayment.mockResolvedValue({
+        id: 'pay-uuid-created',
+        orderId: mockOrder.id,
+        transactionId: 'rally_ref_123',
+        amount: mockOrder.totalAmount,
+        status: 'PENDING',
+      });
+      chapaClient.initializePayment.mockResolvedValue({
+        checkoutUrl: 'https://checkout.chapa.co/pay/12345',
+        raw: {},
+      });
+
+      await initiatePayment({
+        userId: mockUser.id,
+        email: mockUser.email,
+        name: mockUser.name,
+        orderId: mockOrder.id,
+      });
+
+      expect(chapaClient.initializePayment).toHaveBeenCalledWith(
+        expect.objectContaining({
+          returnUrl: expect.stringMatching(
+            new RegExp(`/orders/${mockOrder.id}\\?checkout=returned$`)
+          ),
         })
       );
     });

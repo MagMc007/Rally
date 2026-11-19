@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import * as ticketService from '../src/modules/tickets/service.js';
 import * as ticketRepository from '../src/modules/tickets/repository.js';
 import * as eventRepository from '../src/modules/events/repository.js';
+import * as orderRepository from '../src/modules/orders/repository.js';
 import * as auditService from '../src/modules/audit/service.js';
 import {
   NotFoundError,
@@ -15,6 +16,66 @@ import { EVENT_STATUS, MODERATION_STATUS } from '../src/modules/events/constants
 describe('Ticket Types Service', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+  });
+
+  describe('formatTicketTypeResponse maxPurchasable', () => {
+    const makeTier = (overrides = {}) => ({
+      id: 'tt-cap',
+      eventId: 'e-1',
+      name: 'General',
+      description: null,
+      price: new Prisma.Decimal(50),
+      quantity: 100,
+      soldQuantity: 50,
+      purchaseLimit: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      ...overrides,
+    });
+
+    it('caps at 10 when stock is high and there is no purchase limit', () => {
+      expect(ticketService.formatTicketTypeResponse(makeTier()).maxPurchasable).toBe(10);
+    });
+
+    it('limits to available stock when stock is low', () => {
+      const tier = makeTier({ quantity: 3, soldQuantity: 0 });
+      expect(ticketService.formatTicketTypeResponse(tier).maxPurchasable).toBe(3);
+    });
+
+    it('uses the tier purchase limit for a guest with no purchase history', () => {
+      const tier = makeTier({ quantity: 20, soldQuantity: 0, purchaseLimit: 4 });
+      expect(ticketService.formatTicketTypeResponse(tier).maxPurchasable).toBe(4);
+    });
+
+    it('subtracts paid/held quantity for an authenticated caller', () => {
+      const tier = makeTier({ purchaseLimit: 4 });
+      expect(
+        ticketService.formatTicketTypeResponse(tier, { userPurchasedAndHeld: 3 }).maxPurchasable
+      ).toBe(1);
+    });
+
+    it('returns 0 when an authenticated caller exhausted their purchase limit', () => {
+      const tier = makeTier({ purchaseLimit: 4 });
+      expect(
+        ticketService.formatTicketTypeResponse(tier, { userPurchasedAndHeld: 4 }).maxPurchasable
+      ).toBe(0);
+    });
+
+    it('lets the per-order cap win when the purchase limit is larger', () => {
+      const tier = makeTier({ purchaseLimit: 20 });
+      expect(ticketService.formatTicketTypeResponse(tier).maxPurchasable).toBe(10);
+    });
+
+    it('returns 0 for a sold out tier', () => {
+      const tier = makeTier({ quantity: 10, soldQuantity: 10, purchaseLimit: 4 });
+      expect(ticketService.formatTicketTypeResponse(tier).maxPurchasable).toBe(0);
+    });
+
+    it('honours an explicit maxPurchasable override when provided', () => {
+      expect(
+        ticketService.formatTicketTypeResponse(makeTier(), { maxPurchasable: 2 }).maxPurchasable
+      ).toBe(2);
+    });
   });
 
   describe('createTicketType', () => {
@@ -150,7 +211,65 @@ describe('Ticket Types Service', () => {
         name: 'General',
         price: '50.00',
         available: 150,
+        maxPurchasable: 10,
       });
+    });
+
+    it('should batch-count caller holdings once and apply per-tier purchase limits', async () => {
+      vi.spyOn(eventRepository, 'findById').mockResolvedValueOnce({
+        id: 'e-pub',
+        organizerId: 'u-org-1',
+        status: EVENT_STATUS.PUBLISHED,
+        moderationStatus: MODERATION_STATUS.APPROVED,
+      });
+
+      vi.spyOn(ticketRepository, 'findManyByEventId').mockResolvedValueOnce([
+        {
+          id: 'tt-1',
+          eventId: 'e-pub',
+          name: 'Limited',
+          price: new Prisma.Decimal(50),
+          quantity: 50,
+          soldQuantity: 0,
+          purchaseLimit: 4,
+        },
+        {
+          id: 'tt-2',
+          eventId: 'e-pub',
+          name: 'Exhausted',
+          price: new Prisma.Decimal(50),
+          quantity: 50,
+          soldQuantity: 0,
+          purchaseLimit: 4,
+        },
+        {
+          id: 'tt-3',
+          eventId: 'e-pub',
+          name: 'Low stock',
+          price: new Prisma.Decimal(50),
+          quantity: 5,
+          soldQuantity: 2,
+          purchaseLimit: null,
+        },
+      ]);
+
+      const batchSpy = vi
+        .spyOn(orderRepository, 'getUserPurchasedAndHeldQuantitiesByEvent')
+        .mockResolvedValueOnce(
+          new Map([
+            ['tt-1', 3],
+            ['tt-2', 4],
+          ])
+        );
+
+      const result = await ticketService.listTicketTypes({
+        eventId: 'e-pub',
+        callerUser: { id: 'u-buyer', role: 'USER' },
+      });
+
+      expect(batchSpy).toHaveBeenCalledTimes(1);
+      expect(batchSpy).toHaveBeenCalledWith('u-buyer', ['tt-1', 'tt-2', 'tt-3']);
+      expect(result.map((tier) => tier.maxPurchasable)).toEqual([1, 0, 3]);
     });
 
     it('should hide draft event ticket types from unauthenticated public callers', async () => {
