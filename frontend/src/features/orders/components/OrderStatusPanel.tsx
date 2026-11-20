@@ -10,15 +10,18 @@ import {
   ShieldAlert,
   Ticket,
 } from 'lucide-react';
+import { PayButton } from '@/features/payments';
 import { ROUTES } from '@/lib/constants/routes';
 import { formatDateTimeRange } from '@/lib/utils/date';
 import { formatMoney } from '@/lib/utils/money';
+import { useHoldCountdown } from '../hooks/useHoldCountdown';
 import type { Order, OrderViewState } from '../types/order.types';
 import { HoldCountdown } from './HoldCountdown';
 
 export interface OrderStatusPanelProps {
   order: Order;
   viewState: OrderViewState;
+  onOrderExpire?: () => void;
 }
 
 const STATE_HEADINGS: Record<OrderViewState, string> = {
@@ -40,7 +43,15 @@ const STATE_HEADINGS: Record<OrderViewState, string> = {
 export function OrderStatusPanel({
   order,
   viewState,
+  onOrderExpire,
 }: OrderStatusPanelProps): React.ReactElement {
+  const { secondsLeft } = useHoldCountdown({
+    expiresAt: order.expiresAt,
+    remainingHoldSeconds: order.remainingHoldSeconds,
+    enabled: viewState === 'awaiting_payment' || viewState === 'payment_failed',
+    onExpire: onOrderExpire,
+  });
+
   const event = order.ticketType?.event;
   const eventId = order.ticketType?.eventId;
   const eventRange =
@@ -91,8 +102,11 @@ export function OrderStatusPanel({
 
       {viewState === 'awaiting_payment' && (
         <div className="grid gap-3">
-          <HoldCountdown seconds={order.remainingHoldSeconds} />
-          <p className="checkout-card-foot">Choose Pay with Chapa when you are ready.</p>
+          <HoldCountdown seconds={secondsLeft} />
+          <PayButton orderId={order.id} amount={order.totalAmount} />
+          <p className="checkout-card-foot">
+            Payments verified directly with Chapa
+          </p>
         </div>
       )}
 
@@ -164,6 +178,7 @@ export function OrderStatusPanel({
             Chapa did not complete this payment. Your tickets are still held while the countdown is
             running, so you can try again.
           </p>
+          <PayButton orderId={order.id} amount={order.totalAmount} />
         </div>
       )}
 

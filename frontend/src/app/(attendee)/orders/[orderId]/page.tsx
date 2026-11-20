@@ -99,7 +99,13 @@ function OrderDetailContent(): React.ReactElement | null {
           MY ORDERS
         </Link>
 
-        <OrderStatusPanel order={order} viewState={viewState} />
+        <OrderStatusPanel
+          order={order}
+          viewState={viewState}
+          onOrderExpire={() => {
+            void refetch();
+          }}
+        />
       </div>
     </div>
   );
