@@ -23,7 +23,7 @@ const EVENT_STATUS_MAP: Record<string, StatusConfig> = {
 
 const ORDER_STATUS_MAP: Record<string, StatusConfig> = {
   PENDING: { variant: 'warning', label: 'Pending Hold', dot: true },
-  PAID: { variant: 'success', label: 'Paid', dot: false },
+  PAID: { variant: 'success', label: 'Confirmed', dot: false },
   // Holds that lapse are marked CANCELLED on the backend, but displayed as Expired
   CANCELLED: { variant: 'neutral', label: 'Expired', dot: false },
   EXPIRED: { variant: 'neutral', label: 'Expired', dot: false },
