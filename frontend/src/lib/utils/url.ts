@@ -116,3 +116,55 @@ export function parsePaginationParams(
   return { page, limit };
 }
 
+/** Hosts accepted for payment checkout when no environment allowlist is configured. */
+const DEFAULT_CHECKOUT_HOSTS = 'checkout.chapa.co';
+
+/**
+ * Reads and normalizes the checkout host allowlist from the environment.
+ *
+ * @returns {string[]} Allowed hostnames in lowercase
+ */
+function getAllowedCheckoutHosts(): string[] {
+  const configured = process.env.NEXT_PUBLIC_ALLOWED_CHECKOUT_HOSTS;
+  const raw = configured && configured.trim() ? configured : DEFAULT_CHECKOUT_HOSTS;
+  return raw
+    .split(',')
+    .map((host) => host.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+/**
+ * Validates a checkout URL before the browser is allowed to navigate to it.
+ * Rejects malformed URLs, non-https protocols, embedded credentials and hosts outside the allowlist.
+ *
+ * @param {string | null | undefined} url Checkout URL returned by the payment API
+ * @returns {string} Absolute, normalized https URL that is safe to navigate to
+ * @throws {Error} When the URL fails any of the validation rules
+ */
+export function assertSafeCheckoutUrl(url: string | null | undefined): string {
+  if (!url || typeof url !== 'string' || !url.trim()) {
+    throw new Error('A valid checkout URL is required.');
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(url.trim());
+  } catch {
+    throw new Error('The checkout URL is not a valid absolute URL.');
+  }
+
+  if (parsed.protocol !== 'https:') {
+    throw new Error('Only secure https checkout URLs are allowed.');
+  }
+
+  if (parsed.username || parsed.password) {
+    throw new Error('The checkout URL must not contain credentials.');
+  }
+
+  if (!getAllowedCheckoutHosts().includes(parsed.hostname.toLowerCase())) {
+    throw new Error('The checkout URL host is not allowed.');
+  }
+
+  return parsed.toString();
+}
+

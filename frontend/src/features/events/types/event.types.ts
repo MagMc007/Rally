@@ -32,6 +32,7 @@ export interface TicketTypeTier {
   quantity: number;
   soldQuantity: number;
   available: number;
+  maxPurchasable: number;
   purchaseLimit: number | null;
   createdAt: string;
   updatedAt: string;

@@ -88,6 +88,7 @@ export default async function EventDetailPage({
     quantity: tts.available,
     soldQuantity: 0,
     available: tts.available,
+    maxPurchasable: Math.max(0, Math.min(tts.available, 10)),
     purchaseLimit: null,
     createdAt: event.createdAt,
     updatedAt: event.createdAt,
