@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { Share2, Check } from 'lucide-react';
 import type { EventStatus } from '@/types/common';
+import { TicketSelector } from '@/features/orders';
 import { useListTicketTypesQuery } from '../api/eventsApi';
 import type { TicketTypeTier } from '../types/event.types';
 
@@ -13,7 +14,7 @@ export interface TicketTierIslandProps {
 }
 
 /**
- * Default fallback tiers matching the mock specification when an event has no backend tiers published.
+ * Default fallback tiers matching the reference design when an event has no backend tiers published.
  */
 const DEFAULT_SAMPLE_TIERS: TicketTypeTier[] = [
   {
@@ -61,11 +62,11 @@ const DEFAULT_SAMPLE_TIERS: TicketTypeTier[] = [
 ];
 
 /**
- * Live client ticket island matching the draft design specification.
- * Renders real-time ticket tier inventory, pricing, sold-out indicators,
- * checkout call-to-action, 10-minute reservation note, and copy-link share action.
+ * Live client ticket island for the event detail page.
+ * Keeps inventory polling, presentation shell and share action local while delegating
+ * tier selection and order creation to the ticket selector.
  *
- * @param {TicketTierIslandProps} props Component properties containing event ID, status, and optional initial tiers
+ * @param {TicketTierIslandProps} props Event identifier, lifecycle status and optional initial tiers
  * @returns {React.ReactElement} Sticky ticket card component
  */
 export function TicketTierIsland({
@@ -73,24 +74,19 @@ export function TicketTierIsland({
   eventStatus,
   initialTiers,
 }: TicketTierIslandProps): React.ReactElement {
-  const { data: remoteTicketTypes, isLoading } = useListTicketTypesQuery(eventId, {
+  const { data: remoteTicketTypes, isLoading, refetch } = useListTicketTypesQuery(eventId, {
     pollingInterval: 30000,
     refetchOnFocus: true,
   });
 
   const [copied, setCopied] = useState(false);
 
-  const isClosed = eventStatus === 'CLOSED';
-  const isCompleted = eventStatus === 'COMPLETED';
-  const isUnavailable = isClosed || isCompleted;
-
-  // Prefer remote types if available; then initialTiers; then design-matching sample tiers
   const activeTiers =
     remoteTicketTypes && remoteTicketTypes.length > 0
       ? remoteTicketTypes
       : initialTiers && initialTiers.length > 0
-      ? initialTiers
-      : DEFAULT_SAMPLE_TIERS;
+        ? initialTiers
+        : DEFAULT_SAMPLE_TIERS;
 
   const handleShare = () => {
     if (typeof window !== 'undefined' && navigator.clipboard) {
@@ -102,78 +98,29 @@ export function TicketTierIsland({
 
   return (
     <div className="event-tickets-sticky-card">
-      {/* Kicker header bar */}
       <div className="tickets-sticky-header">
         <span className="tickets-kicker-bar" />
         <span className="tickets-kicker-text">TICKETS</span>
       </div>
 
-      {/* Ticket Types List */}
-      <div className={`ticket-types-list ${isLoading ? 'opacity-80' : ''}`}>
-        {activeTiers.map((tier: TicketTypeTier) => {
-          const isSoldOut = tier.available <= 0 || isUnavailable;
-          const isLowStock = !isSoldOut && tier.available > 0 && tier.available <= 20;
-
-          let statusClass = 'available';
-          let statusLabel = 'AVAILABLE';
-
-          if (isSoldOut) {
-            statusClass = 'sold_out';
-            statusLabel = 'SOLD OUT';
-          } else if (isLowStock) {
-            statusClass = 'low_stock';
-            statusLabel = `${tier.available} LEFT`;
-          }
-
-          const formattedPrice =
-            Number(tier.price) === 0
-              ? 'Free'
-              : `ETB ${Number(tier.price).toLocaleString()}`;
-
-          return (
-            <div
-              key={tier.id}
-              className={`ticket-type-row-item ${isSoldOut ? 'is-sold-out' : ''}`}
-            >
-              <div className="t-row-left">
-                <strong className="t-name">{tier.name}</strong>
-                {tier.description && (
-                  <span className="t-desc">{tier.description}</span>
-                )}
-              </div>
-              <div className="t-row-right">
-                <span className="t-price">{formattedPrice}</span>
-                <span className={`t-status-chip ${statusClass}`}>
-                  {statusLabel}
-                </span>
-              </div>
-            </div>
-          );
-        })}
+      <div className={isLoading ? 'opacity-80' : ''}>
+        <TicketSelector
+          eventId={eventId}
+          eventStatus={eventStatus}
+          tiers={activeTiers}
+          onTiersStale={() => {
+            void refetch();
+          }}
+        />
       </div>
 
-      {/* Primary Action Button */}
-      <button
-        type="button"
-        disabled={isUnavailable}
-        className="get-tickets-action-btn"
-      >
-        {isClosed ? 'SOLD OUT' : isCompleted ? 'EVENT ENDED' : 'GET TICKETS'}
-      </button>
-
-      {/* Reservation note with accented green dot */}
       <p className="tickets-hold-note">
         <span className="tickets-hold-bullet">•</span>
         <span>Tickets are held for 10 minutes at checkout</span>
       </p>
 
-      {/* Share wrap */}
       <div className="tickets-share-wrap">
-        <button
-          type="button"
-          className="tickets-share-btn"
-          onClick={handleShare}
-        >
+        <button type="button" className="tickets-share-btn" onClick={handleShare}>
           {copied ? <Check size={16} /> : <Share2 size={16} />}
           <span>{copied ? 'LINK COPIED!' : 'SHARE EVENT'}</span>
         </button>
