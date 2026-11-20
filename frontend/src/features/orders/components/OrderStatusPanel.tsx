@@ -21,6 +21,7 @@ import { HoldCountdown } from './HoldCountdown';
 export interface OrderStatusPanelProps {
   order: Order;
   viewState: OrderViewState;
+  hasTimedOut?: boolean;
   onOrderExpire?: () => void;
 }
 
@@ -43,6 +44,7 @@ const STATE_HEADINGS: Record<OrderViewState, string> = {
 export function OrderStatusPanel({
   order,
   viewState,
+  hasTimedOut = false,
   onOrderExpire,
 }: OrderStatusPanelProps): React.ReactElement {
   const { secondsLeft } = useHoldCountdown({
@@ -110,14 +112,28 @@ export function OrderStatusPanel({
         </div>
       )}
 
-      {viewState === 'confirming' && (
-        <div className="flex flex-col items-center gap-3 rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-6 text-center">
-          <Loader2 className="h-8 w-8 animate-spin text-[var(--muted)]" />
-          <p className="font-mono text-xs uppercase tracking-wider text-[var(--muted)]">
-            Your payment is being verified with Chapa. Keep this page open; it updates on its own.
-          </p>
-        </div>
-      )}
+      {viewState === 'confirming' &&
+        (hasTimedOut ? (
+          <div className="flex flex-col items-center gap-3 rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-6 text-center">
+            <ShieldAlert className="h-8 w-8 text-[var(--muted)]" />
+            <p className="font-mono text-xs leading-relaxed tracking-wider text-[var(--muted)]">
+              Still confirming. We&apos;ll email you; you can also check My orders.
+            </p>
+            <Link
+              href={ROUTES.ATTENDEE.ORDERS}
+              className="get-tickets-action-btn !mb-0"
+            >
+              MY ORDERS
+            </Link>
+          </div>
+        ) : (
+          <div className="flex flex-col items-center gap-3 rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-6 text-center">
+            <Loader2 className="h-8 w-8 animate-spin text-[var(--muted)]" />
+            <p className="font-mono text-xs uppercase tracking-wider text-[var(--muted)]">
+              Your payment is being verified with Chapa. Keep this page open; it updates on its own.
+            </p>
+          </div>
+        ))}
 
       {viewState === 'paid' && (
         <div className="grid gap-4">

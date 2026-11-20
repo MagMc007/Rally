@@ -125,6 +125,17 @@ export function TicketSelector({
 
   return (
     <div className="ticket-types-list">
+      {isUnavailable && (
+        <div
+          role="status"
+          className="mb-4 rounded-xl border border-[var(--line)] bg-[var(--bg)] p-3 text-center font-mono text-[0.72rem] uppercase tracking-wider text-[var(--muted)]"
+        >
+          {eventStatus === 'CLOSED'
+            ? 'This event is closed for ticket sales.'
+            : 'This event has ended and ticket sales are closed.'}
+        </div>
+      )}
+
       {tiers.map((tier) => {
         const soldOut = tier.available <= 0 || isUnavailable;
         const tierCeiling = getTierCeiling(tier);

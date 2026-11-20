@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useEffect, useSyncExternalStore } from 'react';
+import React, { Suspense, useCallback, useEffect, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { useParams, useSearchParams, notFound } from 'next/navigation';
@@ -9,7 +9,9 @@ import {
   OrderStatusPanel,
   resolveOrderViewState,
   useGetOrderQuery,
+  useOrderPolling,
 } from '@/features/orders';
+import { useLazyGetPaymentQuery } from '@/features/payments';
 import { baseApi } from '@/lib/api/baseApi';
 import { ROUTES } from '@/lib/constants/routes';
 import { useAppDispatch } from '@/store/hooks';
@@ -52,6 +54,28 @@ function OrderDetailContent(): React.ReactElement | null {
       );
     }
   }, [viewState, order?.ticketType?.eventId, dispatch]);
+
+  const [triggerPayment] = useLazyGetPaymentQuery();
+  const paymentId = order?.payment?.id ?? null;
+
+  const pollOrder = useCallback(() => {
+    void refetch();
+    if (paymentId) {
+      void triggerPayment(paymentId);
+    }
+  }, [refetch, paymentId, triggerPayment]);
+
+  const hasTerminalState =
+    viewState === 'paid' ||
+    viewState === 'expired' ||
+    viewState === 'unconfirmed' ||
+    viewState === 'payment_failed';
+
+  const { hasTimedOut } = useOrderPolling({
+    enabled: isClient && (justReturned || viewState === 'confirming'),
+    shouldStop: hasTerminalState,
+    onPoll: pollOrder,
+  });
 
   if (!isClient || isLoading) {
     return (
@@ -102,6 +126,7 @@ function OrderDetailContent(): React.ReactElement | null {
         <OrderStatusPanel
           order={order}
           viewState={viewState}
+          hasTimedOut={hasTimedOut}
           onOrderExpire={() => {
             void refetch();
           }}
