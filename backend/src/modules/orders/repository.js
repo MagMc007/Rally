@@ -33,6 +33,20 @@ const ORDER_INCLUDE = {
     orderBy: { createdAt: 'desc' },
     take: 1,
   },
+  payments: {
+    orderBy: { createdAt: 'desc' },
+    take: 1,
+  },
+  tickets: {
+    select: {
+      id: true,
+      ticketCode: true,
+      status: true,
+      checkedInAt: true,
+      createdAt: true,
+    },
+    orderBy: { createdAt: 'asc' },
+  },
 };
 
 /**

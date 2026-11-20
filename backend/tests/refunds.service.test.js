@@ -455,6 +455,101 @@ describe('Refunds Domain Service', () => {
       const formatted = formatOrderResponse(orderWithoutRefund);
       expect(formatted.refund).toBeNull();
     });
+
+    it('should project payment and tickets when present on PAID order', () => {
+      const orderWithPaymentAndTickets = {
+        id: 'o-paid-1',
+        userId: mockUser.id,
+        ticketTypeId: 'tt-1',
+        quantity: 2,
+        totalAmount: new Prisma.Decimal('200.00'),
+        status: 'PAID',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        refunds: [],
+        payments: [
+          {
+            id: 'pay-1',
+            transactionId: 'tx-12345',
+            amount: new Prisma.Decimal('200.00'),
+            status: 'SUCCESS',
+            paymentMethod: 'telebirr',
+            paidAt: new Date('2026-11-20T10:00:00.000Z'),
+            createdAt: new Date('2026-11-20T09:55:00.000Z'),
+            updatedAt: new Date('2026-11-20T10:00:00.000Z'),
+          },
+        ],
+        tickets: [
+          {
+            id: 'tkt-1',
+            ticketCode: 'RLY-CODE-1',
+            status: 'VALID',
+            checkedInAt: null,
+            createdAt: new Date('2026-11-20T10:00:00.000Z'),
+          },
+          {
+            id: 'tkt-2',
+            ticketCode: 'RLY-CODE-2',
+            status: 'VALID',
+            checkedInAt: null,
+            createdAt: new Date('2026-11-20T10:00:00.000Z'),
+          },
+        ],
+      };
+
+      const formatted = formatOrderResponse(orderWithPaymentAndTickets);
+      expect(formatted.payment).toEqual({
+        id: 'pay-1',
+        transactionId: 'tx-12345',
+        amount: '200.00',
+        status: 'SUCCESS',
+        paymentMethod: 'telebirr',
+        paidAt: '2026-11-20T10:00:00.000Z',
+        createdAt: '2026-11-20T09:55:00.000Z',
+        updatedAt: '2026-11-20T10:00:00.000Z',
+      });
+      expect(formatted.tickets).toHaveLength(2);
+      expect(formatted.tickets[0].ticketCode).toBe('RLY-CODE-1');
+      expect(formatted.tickets[1].ticketCode).toBe('RLY-CODE-2');
+    });
+
+    it('should set tickets to null when order status is not PAID', () => {
+      const pendingOrder = {
+        id: 'o-pending-1',
+        userId: mockUser.id,
+        ticketTypeId: 'tt-1',
+        quantity: 1,
+        totalAmount: new Prisma.Decimal('100.00'),
+        status: 'PENDING',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        refunds: [],
+        payments: [
+          {
+            id: 'pay-pend',
+            transactionId: 'tx-pend',
+            amount: new Prisma.Decimal('100.00'),
+            status: 'PENDING',
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          },
+        ],
+        tickets: [
+          {
+            id: 'tkt-unissued',
+            ticketCode: 'RLY-PENDING',
+            status: 'VALID',
+            createdAt: new Date(),
+          },
+        ],
+      };
+
+      const formatted = formatOrderResponse(pendingOrder);
+      expect(formatted.payment).toBeDefined();
+      expect(formatted.payment.id).toBe('pay-pend');
+      expect(formatted.payment.status).toBe('PENDING');
+      expect(formatted.tickets).toBeNull();
+    });
   });
 
   describe('handleEventCancellationRefunds', () => {

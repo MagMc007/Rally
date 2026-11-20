@@ -120,6 +120,56 @@ export function formatOrderResponse(order) {
             : latestRefund.updatedAt,
       };
     })(),
+    payment: (() => {
+      const latestPayment = Array.isArray(order.payments)
+        ? order.payments[0]
+        : order.payment || null;
+      if (!latestPayment) return null;
+
+      const paymentAmountStr =
+        latestPayment.amount instanceof Prisma.Decimal
+          ? latestPayment.amount.toFixed(2)
+          : Number(latestPayment.amount || 0).toFixed(2);
+
+      return {
+        id: latestPayment.id,
+        transactionId: latestPayment.transactionId,
+        amount: paymentAmountStr,
+        status: latestPayment.status,
+        paymentMethod: latestPayment.paymentMethod || null,
+        paidAt:
+          latestPayment.paidAt instanceof Date
+            ? latestPayment.paidAt.toISOString()
+            : latestPayment.paidAt || null,
+        createdAt:
+          latestPayment.createdAt instanceof Date
+            ? latestPayment.createdAt.toISOString()
+            : latestPayment.createdAt,
+        updatedAt:
+          latestPayment.updatedAt instanceof Date
+            ? latestPayment.updatedAt.toISOString()
+            : latestPayment.updatedAt,
+      };
+    })(),
+    tickets: (() => {
+      if (order.status !== 'PAID' || !Array.isArray(order.tickets) || order.tickets.length === 0) {
+        return null;
+      }
+
+      return order.tickets.map((ticket) => ({
+        id: ticket.id,
+        ticketCode: ticket.ticketCode,
+        status: ticket.status,
+        checkedInAt:
+          ticket.checkedInAt instanceof Date
+            ? ticket.checkedInAt.toISOString()
+            : ticket.checkedInAt || null,
+        createdAt:
+          ticket.createdAt instanceof Date
+            ? ticket.createdAt.toISOString()
+            : ticket.createdAt,
+      }));
+    })(),
   };
 }
 
