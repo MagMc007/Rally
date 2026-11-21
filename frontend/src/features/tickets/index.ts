@@ -2,5 +2,8 @@ export * from './types';
 export * from './schemas';
 export * from './api/ticketsApi';
 export * from './components';
+export * from './hooks/useTicketFilters';
+export * from './components/TicketCard';
+export * from './components/MyTicketsView';
 export * from './utils/groupTickets';
 export * from './utils/ticketFilters';
