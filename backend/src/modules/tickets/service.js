@@ -21,6 +21,7 @@ import { AUDIT_ACTIONS, AUDIT_ENTITIES } from '../audit/constants.js';
 import { TICKET_STATUS, TICKET_ERROR_CODES, QR_CONFIG } from './constants.js';
 import { supabaseAdmin } from '../../config/supabase.js';
 import { env } from '../../config/env.js';
+import { buildPaginationMeta } from '../../utils/pagination.js';
 import {
   generateTicketCode,
   signQrToken,
@@ -514,12 +515,7 @@ export async function listUserTickets({ userId, query = {} }) {
 
   return {
     tickets: tickets.map(formatTicketResponse),
-    meta: {
-      page,
-      limit,
-      total,
-      totalPages: Math.ceil(total / limit) || 1,
-    },
+    meta: buildPaginationMeta(total, page, limit),
   };
 }
 

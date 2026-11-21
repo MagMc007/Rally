@@ -498,6 +498,11 @@ describe('Ticket Types Service', () => {
 
       expect(result.tickets).toHaveLength(1);
       expect(result.meta.total).toBe(1);
+      expect(result.meta.page).toBe(1);
+      expect(result.meta.limit).toBe(10);
+      expect(result.meta.totalPages).toBe(1);
+      expect(result.meta.hasNext).toBe(false);
+      expect(result.meta.hasPrev).toBe(false);
     });
   });
 
