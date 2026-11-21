@@ -1,28 +1,29 @@
-import React from 'react';
-import { PageHeader } from '@/components/layout/PageHeader';
+import React, { Suspense } from 'react';
+import { LoadingState } from '@/components/shared';
+import { OrdersHistoryView } from '@/features/orders/components/OrdersHistoryView';
 
 export const metadata = {
   title: 'My Orders | Rally',
 };
 
 /**
- * Attendee order history placeholder page.
+ * Attendee order history route.
+ * The view is Suspense-bounded because it reads filters from the URL.
  *
- * @returns {React.ReactElement} Orders view
+ * @returns {React.ReactElement} Orders page
  */
 export default function OrdersPage(): React.ReactElement {
   return (
-    <div>
-      <PageHeader
-        title="Order History"
-        kicker="Transactions"
-        description="Review previous orders, payment statuses, and transaction receipts."
-        variant="attendee"
-      />
-      <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-8 text-center text-[var(--muted)] font-mono text-sm">
-        Order history and checkout receipts will appear here.
-      </div>
-    </div>
+    <Suspense
+      fallback={
+        <div className="attendee-page-body">
+          <div className="attendee-wrap">
+            <LoadingState variant="card" message="Loading your orders..." />
+          </div>
+        </div>
+      }
+    >
+      <OrdersHistoryView />
+    </Suspense>
   );
 }
-

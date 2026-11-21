@@ -3,6 +3,7 @@
  * Monetary amounts remain strings and every value is consumed exactly as returned by the backend.
  */
 
+import type { ListResponse } from '@/types/api';
 import type { PaymentStatus } from '@/types/common';
 
 /**
@@ -78,6 +79,16 @@ export interface Order {
   payment: OrderPayment | null;
   tickets: IssuedTicket[] | null;
 }
+
+/** Filters accepted when listing the authenticated user's orders. */
+export interface OrderListQuery {
+  status?: OrderStatus;
+  page?: number;
+  limit?: number;
+}
+
+/** Paginated order history delivered by the API layer after envelope unwrapping. */
+export type OrderListResponse = ListResponse<Order>;
 
 /** Payload accepted when creating an order and reserving a ticket hold. */
 export interface CreateOrderRequest {

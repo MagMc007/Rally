@@ -72,8 +72,35 @@ describe('ordersApi', () => {
   });
 
   it('exposes order query and mutation endpoints on the api slice', () => {
+    expect(ordersApi.endpoints.listOrders).toBeDefined();
     expect(ordersApi.endpoints.createOrder).toBeDefined();
     expect(ordersApi.endpoints.getOrder).toBeDefined();
+  });
+
+  it('lists orders with status and pagination filters and unwraps the list envelope', async () => {
+    const meta = {
+      page: 2,
+      limit: 10,
+      total: 21,
+      totalPages: 3,
+      hasNext: true,
+      hasPrev: true,
+    };
+    const captured = stubFetch({ success: true, data: [mockOrder], meta });
+
+    const store = makeStore();
+    const result = await store.dispatch(
+      ordersApi.endpoints.listOrders.initiate({ status: 'PAID', page: 2, limit: 10 })
+    );
+
+    expect(result.data).toEqual({ items: [mockOrder], meta });
+    const requestUrl = new URL(captured.url, 'http://localhost');
+    expect(requestUrl.pathname).toBe('/api/orders');
+    expect(Object.fromEntries(requestUrl.searchParams)).toEqual({
+      status: 'PAID',
+      page: '2',
+      limit: '10',
+    });
   });
 
   it('creates an order and sends only the ticket tier and quantity', async () => {

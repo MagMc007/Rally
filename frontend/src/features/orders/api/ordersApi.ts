@@ -1,6 +1,11 @@
 import { baseApi } from '@/lib/api/baseApi';
 import type { ApiError } from '@/types/api';
-import type { CreateOrderRequest, Order } from '../types/order.types';
+import type {
+  CreateOrderRequest,
+  Order,
+  OrderListQuery,
+  OrderListResponse,
+} from '../types/order.types';
 
 /** Event context supplied by the caller so tier availability can be refreshed after a conflict. */
 export type CreateOrderArg = CreateOrderRequest & { eventId?: string };
@@ -55,6 +60,21 @@ export function getCreateOrderInvalidationTags(
 export const ordersApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     /**
+     * Lists the authenticated user's orders with status filtering and pagination.
+     *
+     * @param {OrderListQuery} [params] Optional status, page and limit filters
+     * @returns {Promise<OrderListResponse>} Paginated orders and response metadata
+     */
+    listOrders: builder.query<OrderListResponse, OrderListQuery | void>({
+      query: (params) => ({
+        url: '/api/orders',
+        method: 'GET',
+        params: params || {},
+      }),
+      providesTags: (): OrderCacheTag[] => [{ type: 'OrderList', id: 'LIST' }],
+    }),
+
+    /**
      * Creates a held order for a single ticket tier.
      * The caller-supplied eventId is used only for cache invalidation and is never sent to the API.
      *
@@ -88,4 +108,9 @@ export const ordersApi = baseApi.injectEndpoints({
   overrideExisting: false,
 });
 
-export const { useCreateOrderMutation, useGetOrderQuery, useLazyGetOrderQuery } = ordersApi;
+export const {
+  useListOrdersQuery,
+  useCreateOrderMutation,
+  useGetOrderQuery,
+  useLazyGetOrderQuery,
+} = ordersApi;

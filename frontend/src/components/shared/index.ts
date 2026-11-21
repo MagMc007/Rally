@@ -9,5 +9,6 @@ export * from './LoadingState';
 export * from './ConfirmDialog';
 export * from './SearchInput';
 export * from './Pagination';
+export * from './CopyButton';
 export * from './DataTable';
 export * from './ErrorBoundary';
