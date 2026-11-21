@@ -3,6 +3,7 @@ export * from './schemas/orderSchema';
 export * from './api/ordersApi';
 export * from './utils/tierSelection';
 export * from './utils/orderState';
+export * from './utils/orderFilters';
 export * from './hooks/useHoldCountdown';
 export * from './hooks/useOrderPolling';
 export * from './components/QuantityStepper';
