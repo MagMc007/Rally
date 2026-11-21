@@ -33,7 +33,7 @@ const ORDER_STATUS_MAP: Record<string, StatusConfig> = {
 const TICKET_STATUS_MAP: Record<string, StatusConfig> = {
   AVAILABLE: { variant: 'info', label: 'Available', dot: false },
   HELD: { variant: 'warning', label: 'Reserved', dot: true },
-  PAID: { variant: 'success', label: 'Valid / Active', dot: true },
+  VALID: { variant: 'success', label: 'Valid', dot: true },
   USED: { variant: 'neutral', label: 'Checked In', dot: false },
   CANCELLED: { variant: 'danger', label: 'Cancelled', dot: false },
 };
