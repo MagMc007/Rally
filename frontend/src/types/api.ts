@@ -17,6 +17,24 @@ export interface PaginationQuery {
   limit?: number;
 }
 
+/**
+ * Pagination metadata carried by list responses.
+ * The navigation flags are optional because some list endpoints historically omit them;
+ * consumers must treat a missing flag as "no navigation in that direction".
+ */
+export interface ListPaginationMeta extends Omit<PaginationMeta, 'hasNext' | 'hasPrev'> {
+  hasNext?: boolean;
+  hasPrev?: boolean;
+}
+
+/**
+ * List payload after the base query unwraps the standard `{ data, meta }` envelope.
+ */
+export interface ListResponse<T> {
+  items: T[];
+  meta: ListPaginationMeta;
+}
+
 export interface ApiSuccessEnvelope<T> {
   success: true;
   data: T;
