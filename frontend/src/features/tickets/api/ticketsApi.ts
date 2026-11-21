@@ -1,6 +1,11 @@
 import { baseApi } from '@/lib/api/baseApi';
 import type {
   CreateTicketTypeRequest,
+  ListTicketsQuery,
+  Ticket,
+  TicketListResponse,
+  TicketQrRequest,
+  TicketQrResponse,
   TicketTypeTier,
   UpdateTicketTypeRequest,
 } from '../types/ticket.types';
@@ -11,6 +16,55 @@ import type {
  */
 export const ticketsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
+    /**
+     * Lists the authenticated user's issued ticket passes.
+     *
+     * @param {ListTicketsQuery} [params] Optional status, event and pagination filters
+     * @returns {Promise<TicketListResponse>} Paginated passes and response metadata
+     */
+    listTickets: builder.query<TicketListResponse, ListTicketsQuery | void>({
+      query: (params) => ({
+        url: '/api/tickets',
+        method: 'GET',
+        params: params || {},
+      }),
+      providesTags: () => [{ type: 'Ticket' as const, id: 'LIST' }],
+    }),
+
+    /**
+     * Retrieves a single issued pass by its identifier.
+     *
+     * @param {string} id Unique ticket identifier
+     * @returns {Promise<Ticket>} Ticket pass details
+     */
+    getTicket: builder.query<Ticket, string>({
+      query: (id) => ({
+        url: `/api/tickets/${id}`,
+        method: 'GET',
+      }),
+      providesTags: (_result, _error, id) => [{ type: 'Ticket' as const, id }],
+    }),
+
+    /**
+     * Retrieves the backend-rendered signed QR for a pass as a JSON data URL.
+     *
+     * @param {TicketQrRequest} params Ticket identifier and optional used-pass permission
+     * @returns {Promise<TicketQrResponse>} QR data URL and pass metadata
+     */
+    getTicketQr: builder.query<TicketQrResponse, TicketQrRequest>({
+      query: ({ ticketId, allowUsed }) => ({
+        url: `/api/tickets/${ticketId}/qr`,
+        method: 'GET',
+        params: {
+          format: 'json',
+          ...(allowUsed === undefined ? {} : { allowUsed: String(allowUsed) }),
+        },
+      }),
+      providesTags: (_result, _error, { ticketId }) => [
+        { type: 'Ticket' as const, id: ticketId },
+      ],
+    }),
+
     /**
      * Lists all ticket tiers configured for a given event with live availability metrics.
      *
@@ -102,6 +156,10 @@ export const ticketsApi = baseApi.injectEndpoints({
 });
 
 export const {
+  useListTicketsQuery,
+  useGetTicketQuery,
+  useLazyGetTicketQuery,
+  useGetTicketQrQuery,
   useListTicketTypesQuery,
   useLazyListTicketTypesQuery,
   useCreateTicketTypeMutation,

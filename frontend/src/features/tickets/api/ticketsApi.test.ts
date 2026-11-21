@@ -1,6 +1,58 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { makeStore } from '@/store';
+import type { Ticket, TicketQrResponse } from '../types/ticket.types';
 import { ticketsApi } from './ticketsApi';
+
+const mockTicket: Ticket = {
+  id: 'ticket-uuid-1',
+  orderId: 'order-uuid-1',
+  eventId: 'event-uuid-1',
+  ticketCode: 'RLY-A3X9K7M2',
+  status: 'VALID',
+  checkedInAt: null,
+  createdAt: '2026-11-02T10:00:00.000Z',
+  event: {
+    id: 'event-uuid-1',
+    title: 'Addis Jazz Sessions',
+    venue: 'Bole Garden Stage',
+    city: 'Addis Ababa',
+    location: 'Bole Garden Stage, Addis Ababa',
+    policies: null,
+    startAt: '2026-12-21T18:30:00.000Z',
+    endAt: '2026-12-21T22:00:00.000Z',
+    bannerUrl: null,
+    status: 'PUBLISHED',
+  },
+  ticketType: { id: 'tier-uuid-1', name: 'General Admission', price: '800.00' },
+  attendee: { id: 'user-uuid-1', name: 'Abebe Bikila', username: null },
+};
+
+const mockQr: TicketQrResponse = {
+  format: 'json',
+  qrDataUrl: 'data:image/png;base64,iVBORw0KGgo',
+  qrToken: 'v1.signed-token',
+  ticketCode: mockTicket.ticketCode,
+  status: 'VALID',
+  checkedInAt: null,
+  ticket: mockTicket,
+};
+
+/**
+ * Replaces global.fetch with a stub that records the request URL and returns a fixed payload.
+ */
+function stubFetch(payload: unknown, status = 200) {
+  const captured = { url: '' };
+
+  global.fetch = vi.fn().mockImplementation(async (input) => {
+    captured.url = input instanceof Request ? input.url : String(input);
+    return new Response(JSON.stringify(payload), {
+      status,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  });
+
+  return captured;
+}
 
 describe('ticketsApi', () => {
   const originalFetch = global.fetch;
@@ -13,11 +65,77 @@ describe('ticketsApi', () => {
     global.fetch = originalFetch;
   });
 
-  it('exposes ticket types query and mutation endpoints on the api slice', () => {
+  it('exposes ticket pass query and ticket type endpoints on the api slice', () => {
+    expect(ticketsApi.endpoints.listTickets).toBeDefined();
+    expect(ticketsApi.endpoints.getTicket).toBeDefined();
+    expect(ticketsApi.endpoints.getTicketQr).toBeDefined();
     expect(ticketsApi.endpoints.listTicketTypes).toBeDefined();
     expect(ticketsApi.endpoints.createTicketType).toBeDefined();
     expect(ticketsApi.endpoints.updateTicketType).toBeDefined();
     expect(ticketsApi.endpoints.deleteTicketType).toBeDefined();
+  });
+
+  it('lists user tickets with status, event and pagination filters and unwraps the list envelope', async () => {
+    const meta = {
+      page: 1,
+      limit: 20,
+      total: 4,
+      totalPages: 1,
+      hasNext: false,
+      hasPrev: false,
+    };
+    const captured = stubFetch({ success: true, data: [mockTicket], meta });
+
+    const store = makeStore();
+    const result = await store.dispatch(
+      ticketsApi.endpoints.listTickets.initiate({
+        status: 'VALID',
+        eventId: 'event-uuid-1',
+        page: 1,
+        limit: 20,
+      })
+    );
+
+    expect(result.data).toEqual({ items: [mockTicket], meta });
+    const requestUrl = new URL(captured.url, 'http://localhost');
+    expect(requestUrl.pathname).toBe('/api/tickets');
+    expect(Object.fromEntries(requestUrl.searchParams)).toEqual({
+      status: 'VALID',
+      eventId: 'event-uuid-1',
+      page: '1',
+      limit: '20',
+    });
+  });
+
+  it('retrieves a single ticket with the unwrapped payload', async () => {
+    const captured = stubFetch({ success: true, data: mockTicket });
+
+    const store = makeStore();
+    const result = await store.dispatch(
+      ticketsApi.endpoints.getTicket.initiate('ticket-uuid-1')
+    );
+
+    expect(result.data).toEqual(mockTicket);
+    const requestUrl = new URL(captured.url, 'http://localhost');
+    expect(requestUrl.pathname).toBe('/api/tickets/ticket-uuid-1');
+  });
+
+  it('requests the backend QR data URL with the JSON format and used-pass permission', async () => {
+    const captured = stubFetch({ success: true, data: mockQr });
+
+    const store = makeStore();
+    const result = await store.dispatch(
+      ticketsApi.endpoints.getTicketQr.initiate({ ticketId: 'ticket-uuid-1', allowUsed: true })
+    );
+
+    expect(result.data).toEqual(mockQr);
+    expect(result.data?.qrDataUrl).toBe('data:image/png;base64,iVBORw0KGgo');
+    const requestUrl = new URL(captured.url, 'http://localhost');
+    expect(requestUrl.pathname).toBe('/api/tickets/ticket-uuid-1/qr');
+    expect(Object.fromEntries(requestUrl.searchParams)).toEqual({
+      format: 'json',
+      allowUsed: 'true',
+    });
   });
 
   it('queries listTicketTypes and returns array of tiers', async () => {
