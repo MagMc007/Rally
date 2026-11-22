@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft, CalendarDays, Navigation, Receipt } from 'lucide-react';
+import { ArrowLeft, Receipt } from 'lucide-react';
 import {
   BannerImage,
   ErrorState,
@@ -12,7 +12,6 @@ import {
 } from '@/components/shared';
 import { ROUTES } from '@/lib/constants/routes';
 import { formatDate } from '@/lib/utils/date';
-import { sanitizeUrl } from '@/lib/utils/url';
 import type { ApiError } from '@/types/api';
 import { useGetTicketQuery, useGetTicketQrQuery } from '../api/ticketsApi';
 import { TicketQr } from './TicketQr';
@@ -39,51 +38,6 @@ function DetailItem({ label, value }: { label: string; value?: string | null }):
       <strong className="text-sm font-semibold text-[var(--fg)]">{value || '—'}</strong>
     </div>
   );
-}
-
-/**
- * Downloads a minimal iCalendar file for the pass using only event timestamps already returned by the API.
- *
- * @param {string} title Event title used as the calendar summary
- * @param {string} location Event location used as the calendar location
- * @param {string} startAt Event start timestamp
- * @param {string} [endAt] Event end timestamp
- * @param {string} ticketCode Ticket code used for the file name and description
- * @returns {void}
- */
-function downloadCalendarEvent(
-  title: string,
-  location: string,
-  startAt: string,
-  endAt: string | undefined,
-  ticketCode: string
-): void {
-  const toIcsDate = (value: string) =>
-    new Date(value).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const escapeIcs = (value: string) => value.replace(/([,;\\])/g, '\\$1').replace(/\n/g, '\\n');
-
-  const lines = [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//Rally//Ticket Pass//EN',
-    'BEGIN:VEVENT',
-    `UID:${ticketCode}@rally`,
-    `DTSTAMP:${toIcsDate(new Date().toISOString())}`,
-    `DTSTART:${toIcsDate(startAt)}`,
-    `DTEND:${toIcsDate(endAt || startAt)}`,
-    `SUMMARY:${escapeIcs(title)}`,
-    `LOCATION:${escapeIcs(location)}`,
-    `DESCRIPTION:${escapeIcs(`Rally ticket ${ticketCode}`)}`,
-    'END:VEVENT',
-    'END:VCALENDAR',
-  ];
-
-  const url = URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `rally-ticket-${ticketCode}.ics`;
-  link.click();
-  URL.revokeObjectURL(url);
 }
 
 /**
@@ -145,9 +99,6 @@ export function TicketDetailView({ ticketId }: TicketDetailViewProps): React.Rea
   const location = ticket.event?.location || '';
   const startAt = ticket.event?.startAt;
   const tierName = ticket.ticketType?.name || 'Ticket';
-  const mapsUrl = location
-    ? sanitizeUrl(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`)
-    : null;
 
   return (
     <div className="attendee-page-body">
@@ -205,25 +156,6 @@ export function TicketDetailView({ ticketId }: TicketDetailViewProps): React.Rea
           </div>
 
           <div className="mt-5 flex flex-col gap-2">
-            <button
-              type="button"
-              disabled={!startAt}
-              onClick={() => {
-                if (startAt) {
-                  downloadCalendarEvent(title, location, startAt, ticket.event?.endAt, ticket.ticketCode);
-                }
-              }}
-              className={ACTION_CLASS}
-            >
-              <CalendarDays size={15} />
-              Add to calendar
-            </button>
-            {mapsUrl && (
-              <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className={ACTION_CLASS}>
-                <Navigation size={15} />
-                Directions
-              </a>
-            )}
             <Link href={ROUTES.ATTENDEE.ORDER_DETAIL(ticket.orderId)} className={ACTION_CLASS}>
               <Receipt size={15} />
               Order {ticket.orderId}

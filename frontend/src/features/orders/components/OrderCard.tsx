@@ -42,7 +42,7 @@ export function OrderCard({ order }: OrderCardProps): React.ReactElement {
       >
         <span className="flex min-w-0 flex-col">
           <span className="mb-1 font-mono text-[0.68rem] uppercase tracking-wider text-[var(--muted)]">
-            {order.id} · {placedAt}
+            {placedAt}
           </span>
           <strong className="truncate text-base font-bold text-[var(--fg)]">{eventTitle}</strong>
           <span className="text-sm text-[var(--muted)]">
@@ -78,6 +78,12 @@ export function OrderCard({ order }: OrderCardProps): React.ReactElement {
           </div>
 
           <div className="mb-5 flex flex-wrap gap-x-12 gap-y-4 border-t border-[var(--line)] pt-4">
+            <span className="flex flex-col">
+              <span className="mb-1 font-mono text-[0.65rem] uppercase tracking-wider text-[var(--muted)]">
+                Order reference
+              </span>
+              <span className="break-all font-mono text-xs text-[var(--fg)]">{order.id}</span>
+            </span>
             <span className="flex flex-col">
               <span className="mb-1 font-mono text-[0.65rem] uppercase tracking-wider text-[var(--muted)]">
                 Placed
