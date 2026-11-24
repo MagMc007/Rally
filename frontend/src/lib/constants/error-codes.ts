@@ -9,6 +9,7 @@ export type ErrorBehavior =
   | 'refetch-tiers'
   | 'link-to-order'
   | 'closed-state'
+  | 'check-in-result'
   | 'toast';
 
 export interface ErrorCodeDefinition {
@@ -61,6 +62,7 @@ export const ERROR_CODE_MAP: Record<string, ErrorCodeDefinition> = {
     message: 'An order is required before payment can begin.',
     behavior: 'inline',
   },
+  // Generic fallbacks for 400, 401, 403, 404, 409 and 429 responses.
   CONFLICT: {
     message: '',
     behavior: 'inline',
@@ -84,6 +86,32 @@ export const ERROR_CODE_MAP: Record<string, ErrorCodeDefinition> = {
   RATE_LIMIT_EXCEEDED: {
     message: 'Too many requests. Please wait a moment and try again.',
     behavior: 'toast',
+  },
+
+  // Gate check-in codes. Each maps to a dedicated result panel at the door.
+  INVALID_QR: {
+    message: 'This QR code is not valid or has been altered.',
+    behavior: 'check-in-result',
+  },
+  WRONG_EVENT: {
+    message: 'This ticket belongs to a different event.',
+    behavior: 'check-in-result',
+  },
+  ALREADY_USED: {
+    message: 'This ticket has already been checked in.',
+    behavior: 'check-in-result',
+  },
+  TICKET_CANCELLED: {
+    message: 'This pass is no longer valid for entry.',
+    behavior: 'check-in-result',
+  },
+  TICKET_NOT_FOUND: {
+    message: 'We could not find a ticket for this code.',
+    behavior: 'check-in-result',
+  },
+  UNAUTHORIZED_CHECK_IN: {
+    message: 'You do not have access to check in tickets for this event.',
+    behavior: 'check-in-result',
   },
 };
 
