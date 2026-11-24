@@ -727,5 +727,96 @@ describe('Ticket Types Service', () => {
         })
       ).rejects.toThrow(ForbiddenError);
     });
+
+    it('should check in a valid ticket using ticketCode fallback', async () => {
+      const mockEvent = { id: eventId, organizerId: 'org-1', title: 'Music Festival' };
+      const mockTicket = {
+        id: 'tk-code-1',
+        eventId,
+        ticketCode: 'RLY-A3X9K7M2',
+        status: 'VALID',
+        order: {
+          userId: 'u-attendee-2',
+          user: { name: 'John Doe' },
+          ticketType: { name: 'General Admission' },
+        },
+      };
+
+      vi.spyOn(eventRepository, 'findById').mockResolvedValueOnce(mockEvent);
+      vi.spyOn(ticketRepository, 'findTicketByCode').mockResolvedValueOnce(mockTicket);
+      vi.spyOn(ticketRepository, 'getDatabaseTime').mockResolvedValueOnce(new Date('2026-11-02T16:00:00Z'));
+      vi.spyOn(ticketRepository, 'atomicCheckIn').mockResolvedValueOnce(1);
+      vi.spyOn(auditService, 'log').mockResolvedValueOnce({});
+
+      const result = await ticketService.checkInTicket({
+        scannerUser: organizer,
+        ticketCode: 'rly-a3x9k7m2', // case-insensitive test
+        eventId,
+        auditContext: { ip: '127.0.0.1' },
+      });
+
+      expect(result.status).toBe('USED');
+      expect(result.ticketCode).toBe('RLY-A3X9K7M2');
+      expect(result.attendeeName).toBe('John Doe');
+      expect(result.ticketTypeName).toBe('General Admission');
+      expect(ticketRepository.findTicketByCode).toHaveBeenCalledWith('RLY-A3X9K7M2', expect.anything());
+    });
+
+    it('should reject ticketCode when ticket is not found with 404', async () => {
+      const mockEvent = { id: eventId, organizerId: 'org-1', title: 'Music Festival' };
+      vi.spyOn(eventRepository, 'findById').mockResolvedValueOnce(mockEvent);
+      vi.spyOn(ticketRepository, 'findTicketByCode').mockResolvedValueOnce(null);
+
+      await expect(
+        ticketService.checkInTicket({
+          scannerUser: organizer,
+          ticketCode: 'RLY-NOTFOUND',
+          eventId,
+        })
+      ).rejects.toThrow(NotFoundError);
+    });
+
+    it('should reject ticketCode when ticket belongs to different event with 400', async () => {
+      const mockEvent = { id: eventId, organizerId: 'org-1', title: 'Music Festival' };
+      const mockTicket = {
+        id: 'tk-code-wrong',
+        eventId: 'different-event-uuid',
+        ticketCode: 'RLY-WRONG',
+        status: 'VALID',
+      };
+
+      vi.spyOn(eventRepository, 'findById').mockResolvedValueOnce(mockEvent);
+      vi.spyOn(ticketRepository, 'findTicketByCode').mockResolvedValueOnce(mockTicket);
+
+      await expect(
+        ticketService.checkInTicket({
+          scannerUser: organizer,
+          ticketCode: 'RLY-WRONG',
+          eventId,
+        })
+      ).rejects.toThrow(/Ticket belongs to a different event/);
+    });
+
+    it('should reject ticketCode when ticket is already used with 409', async () => {
+      const mockEvent = { id: eventId, organizerId: 'org-1', title: 'Music Festival' };
+      const mockTicket = {
+        id: 'tk-code-used',
+        eventId,
+        ticketCode: 'RLY-ALREADY-USED',
+        status: 'USED',
+        checkedInAt: new Date('2026-11-02T14:00:00Z'),
+      };
+
+      vi.spyOn(eventRepository, 'findById').mockResolvedValueOnce(mockEvent);
+      vi.spyOn(ticketRepository, 'findTicketByCode').mockResolvedValueOnce(mockTicket);
+
+      await expect(
+        ticketService.checkInTicket({
+          scannerUser: organizer,
+          ticketCode: 'RLY-ALREADY-USED',
+          eventId,
+        })
+      ).rejects.toThrow(ConflictError);
+    });
   });
 });

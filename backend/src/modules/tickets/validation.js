@@ -113,17 +113,28 @@ export const ticketQrQuerySchema = z.object({
 });
 
 /**
- * Validates gate check-in scan payload.
+ * Validates gate check-in scan payload (accepts signed qrToken or manual ticketCode fallback).
  */
-export const checkInBodySchema = z.object({
-  qrToken: z
-    .string({ required_error: 'QR token is required' })
-    .trim()
-    .min(1, 'QR token must not be empty'),
-  eventId: z
-    .string({ required_error: 'Event ID is required' })
-    .uuid('Invalid event ID format. Must be a valid UUID'),
-});
+export const checkInBodySchema = z
+  .object({
+    qrToken: z
+      .string()
+      .trim()
+      .min(1, 'QR token must not be empty')
+      .optional(),
+    ticketCode: z
+      .string()
+      .trim()
+      .min(1, 'Ticket code must not be empty')
+      .optional(),
+    eventId: z
+      .string({ required_error: 'Event ID is required' })
+      .uuid('Invalid event ID format. Must be a valid UUID'),
+  })
+  .refine((data) => Boolean(data.qrToken || data.ticketCode), {
+    message: 'Either qrToken or ticketCode must be provided',
+    path: ['qrToken'],
+  });
 
 export default {
   eventIdParamSchema,

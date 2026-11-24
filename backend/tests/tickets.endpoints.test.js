@@ -351,5 +351,48 @@ describe('Tickets API Endpoints Integration Tests', () => {
       expect(res.body.data.attendeeName).toBe('Jane Attendee');
       expect(res.body.data.ticketTypeName).toBe('VIP Pass');
     });
+
+    it('should return 200 and confirmation details on valid manual ticketCode check-in', async () => {
+      mockAuthAs(organizerUser);
+
+      vi.spyOn(ticketService, 'checkInTicket').mockResolvedValueOnce({
+        ticketId,
+        ticketCode: 'RLY-A3X9K7M2',
+        status: 'USED',
+        checkedInAt: new Date().toISOString(),
+        attendeeName: 'John Attendee',
+        ticketTypeName: 'Standard Tier',
+        eventTitle: 'Rally Launch Summit',
+      });
+
+      const res = await request(app)
+        .post('/api/tickets/check-in')
+        .set('Authorization', 'Bearer valid-token')
+        .send({ ticketCode: 'RLY-A3X9K7M2', eventId });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.status).toBe('USED');
+      expect(res.body.data.ticketCode).toBe('RLY-A3X9K7M2');
+      expect(res.body.data.attendeeName).toBe('John Attendee');
+      expect(ticketService.checkInTicket).toHaveBeenCalledWith(
+        expect.objectContaining({
+          ticketCode: 'RLY-A3X9K7M2',
+          eventId,
+        })
+      );
+    });
+
+    it('should return 400 when neither qrToken nor ticketCode is passed', async () => {
+      mockAuthAs(organizerUser);
+
+      const res = await request(app)
+        .post('/api/tickets/check-in')
+        .set('Authorization', 'Bearer valid-token')
+        .send({ eventId });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    });
   });
 });

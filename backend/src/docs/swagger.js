@@ -2995,6 +2995,14 @@ export const swaggerSpec = {
               },
             },
           },
+          404: {
+            description: 'Not Found - ticket or event does not exist',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorEnvelope' },
+              },
+            },
+          },
           409: {
             description: 'Conflict - ticket already used (double-scan) or ticket cancelled',
             content: {
@@ -5941,12 +5949,18 @@ export const swaggerSpec = {
       },
       TicketCheckInRequest: {
         type: 'object',
-        required: ['qrToken', 'eventId'],
+        required: ['eventId'],
+        description: 'Check-in admission payload. Must provide eventId and at least one of qrToken or ticketCode.',
         properties: {
           qrToken: {
             type: 'string',
             example: 'v1.33333333-3333-3333-3333-333333333333.55555555-5555-5555-5555-555555555555.1793577600000.signature',
             description: 'Signed HMAC-SHA256 QR token string decoded from barcode scan',
+          },
+          ticketCode: {
+            type: 'string',
+            example: 'RLY-A3X9K7M2',
+            description: 'Human-readable ticket code fallback when optical QR scan is unavailable',
           },
           eventId: {
             type: 'string',

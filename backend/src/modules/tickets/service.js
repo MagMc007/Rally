@@ -626,43 +626,46 @@ export async function getTicketQr({
 
 /**
  * Validates and checks in an attendee ticket at the venue entrance.
- * Performs cryptographic signature verification and atomic database state update.
+ * Validates cryptographic QR token or manual ticketCode fallback and atomically marks ticket as USED.
  *
  * @param {object} params
  * @param {object} params.scannerUser Authenticated scanning staff
- * @param {string} params.qrToken Cryptographic signed QR string
+ * @param {string} [params.qrToken] Cryptographic signed QR string
+ * @param {string} [params.ticketCode] Human-readable ticket code fallback
  * @param {string} params.eventId Target event UUID
  * @param {object} [params.auditContext] IP and telemetry data
  * @returns {Promise<object>} Check-in confirmation data
  */
-export async function checkInTicket({ scannerUser, qrToken, eventId, auditContext }) {
-  if (!qrToken) {
-    throw new AppError(400, TICKET_ERROR_CODES.INVALID_QR, 'QR token is required');
+export async function checkInTicket({ scannerUser, qrToken, ticketCode, eventId, auditContext }) {
+  if (!qrToken && !ticketCode) {
+    throw new AppError(400, TICKET_ERROR_CODES.INVALID_QR, 'Either qrToken or ticketCode is required');
   }
   if (!eventId) {
     throw new AppError(400, 'MISSING_EVENT_ID', 'Event ID is required');
   }
 
-  // Step 1: Cryptographic verification of token signature in constant time
-  const verification = verifyQrToken(qrToken);
-  if (!verification.valid) {
-    logger.warn({ qrToken, error: verification.error }, 'Ticket QR signature verification failed');
-    throw new AppError(
-      400,
-      TICKET_ERROR_CODES.INVALID_QR,
-      'Invalid or tampered ticket QR code'
-    );
-  }
+  // Step 1: If QR token is present, perform cryptographic verification of token signature in constant time
+  if (qrToken) {
+    const verification = verifyQrToken(qrToken);
+    if (!verification.valid) {
+      logger.warn({ qrToken, error: verification.error }, 'Ticket QR signature verification failed');
+      throw new AppError(
+        400,
+        TICKET_ERROR_CODES.INVALID_QR,
+        'Invalid or tampered ticket QR code'
+      );
+    }
 
-  const tokenPayload = verification.payload;
+    const tokenPayload = verification.payload;
 
-  // Step 2: Validate event match from token payload before acquiring database locks
-  if (tokenPayload.eid !== eventId) {
-    throw new AppError(
-      400,
-      TICKET_ERROR_CODES.WRONG_EVENT,
-      'Ticket belongs to a different event'
-    );
+    // Step 2: Validate event match from token payload before acquiring database locks
+    if (tokenPayload.eid !== eventId) {
+      throw new AppError(
+        400,
+        TICKET_ERROR_CODES.WRONG_EVENT,
+        'Ticket belongs to a different event'
+      );
+    }
   }
 
   // Step 3: Atomic check-in inside database transaction
@@ -683,8 +686,11 @@ export async function checkInTicket({ scannerUser, qrToken, eventId, auditContex
       );
     }
 
-    // 3b. Retrieve ticket by token
-    const ticket = await ticketRepository.findTicketByQrToken(qrToken, tx);
+    // 3b. Retrieve ticket by token or code
+    const ticket = qrToken
+      ? await ticketRepository.findTicketByQrToken(qrToken, tx)
+      : await ticketRepository.findTicketByCode(ticketCode.trim().toUpperCase(), tx);
+
     if (!ticket) {
       throw new NotFoundError('Ticket not found', TICKET_ERROR_CODES.TICKET_NOT_FOUND);
     }

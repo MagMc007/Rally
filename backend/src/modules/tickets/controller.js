@@ -164,13 +164,14 @@ export async function getTicketQr(req, res, next) {
 
 /**
  * Handles POST /api/tickets/check-in
- * Validates cryptographic QR token and atomically marks ticket as USED.
+ * Validates cryptographic QR token or manual ticketCode fallback and atomically marks ticket as USED.
  */
 export async function checkInTicket(req, res, next) {
   try {
     const result = await ticketService.checkInTicket({
       scannerUser: req.user,
       qrToken: req.body.qrToken,
+      ticketCode: req.body.ticketCode,
       eventId: req.body.eventId,
       auditContext: req.auditContext,
     });

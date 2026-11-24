@@ -258,5 +258,31 @@ describe('Ticket Types Validation Schemas', () => {
       expect(result.success).toBe(false);
       expect(result.error.issues[0].message).toContain('Must be a valid UUID');
     });
+
+    it('should validate valid ticketCode and eventId', () => {
+      const result = checkInBodySchema.safeParse({
+        ticketCode: 'RLY-A3X9K7M2',
+        eventId: '11111111-1111-1111-1111-111111111111',
+      });
+      expect(result.success).toBe(true);
+      expect(result.data.ticketCode).toBe('RLY-A3X9K7M2');
+    });
+
+    it('should reject empty ticketCode', () => {
+      const result = checkInBodySchema.safeParse({
+        ticketCode: '   ',
+        eventId: '11111111-1111-1111-1111-111111111111',
+      });
+      expect(result.success).toBe(false);
+      expect(result.error.issues[0].message).toContain('must not be empty');
+    });
+
+    it('should reject when neither qrToken nor ticketCode is provided', () => {
+      const result = checkInBodySchema.safeParse({
+        eventId: '11111111-1111-1111-1111-111111111111',
+      });
+      expect(result.success).toBe(false);
+      expect(result.error.issues[0].message).toContain('Either qrToken or ticketCode must be provided');
+    });
   });
 });
