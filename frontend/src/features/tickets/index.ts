@@ -9,3 +9,5 @@ export * from './components/TicketQr';
 export * from './components/TicketDetailView';
 export * from './utils/groupTickets';
 export * from './utils/ticketFilters';
+export * from './utils/checkInResult';
+export * from './utils/scanHistory';
