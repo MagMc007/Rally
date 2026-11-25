@@ -3,6 +3,7 @@ export * from './schemas';
 export * from './api/ticketsApi';
 export * from './components';
 export * from './hooks/useTicketFilters';
+export * from './hooks/useQrScanner';
 export * from './components/TicketCard';
 export * from './components/MyTicketsView';
 export * from './components/TicketQr';
