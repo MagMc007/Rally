@@ -4,119 +4,100 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Html5Qrcode } from 'html5-qrcode';
 import type { CameraState } from '../types/checkIn.types';
 
-/**
- * Enumerated camera device exposed to the scanner UI for front/back switching.
- */
-export interface ScannerDevice {
+/** Camera descriptor exposed to the scanner view for device switching. */
+export interface QrScannerDevice {
   id: string;
   label: string;
 }
 
-/**
- * Browser capability flags inspected before starting the camera stream.
- */
+/** Alias used by scanner helpers that cycle through available cameras. */
+export type ScannerDevice = QrScannerDevice;
+
+/** Browser capabilities required before a camera can be opened. */
 export interface ScannerEnvironment {
-  isSecureContext?: boolean;
-  hasMediaDevices?: boolean;
+  isSecureContext: boolean;
+  hasMediaDevices: boolean;
 }
 
-export interface UseQrScannerOptions {
-  /** DOM element ID where html5-qrcode mounts the video viewfinder. */
-  elementId: string;
-  /** Invoked when a non-debounced QR payload is decoded while unpaused. */
-  onDecode: (token: string) => void;
-  /** Minimum milliseconds before the same token can trigger onDecode again. */
-  debounceMs?: number;
-  /** Target decode frames per second. */
-  fps?: number;
-  /** Square viewfinder scan region size in pixels. */
-  qrboxSize?: number;
-  /** Whether to request camera access automatically on mount. */
-  autoStart?: boolean;
-}
-
-export interface UseQrScannerResult {
-  cameraState: CameraState;
-  errorMessage: string | null;
-  devices: ScannerDevice[];
-  activeDeviceId: string | null;
-  canSwitchCamera: boolean;
+/** Inputs considered when deciding whether a decode should be reported. */
+export interface DecodeAcceptanceInput {
+  token: string;
   isPaused: boolean;
-  start: (deviceId?: string) => Promise<void>;
+  lastSeenMs?: number;
+  nowMs: number;
+  cooldownMs: number;
+}
+
+/** Configuration accepted by the scanner hook. */
+export interface UseQrScannerOptions {
+  /** DOM element identifier that receives the camera video feed. */
+  elementId: string;
+  /** Callback invoked once per accepted decode. */
+  onDecode: (token: string) => void;
+  /** Minimum interval before the same token may be reported again. */
+  debounceMs?: number;
+}
+
+/** State and controls returned by the scanner hook. */
+export interface UseQrScannerResult {
+  state: CameraState;
+  devices: QrScannerDevice[];
+  activeDeviceId: string | null;
+  errorMessage: string | null;
+  start: () => Promise<void>;
   stop: () => Promise<void>;
+  switchDevice: (deviceId: string) => Promise<void>;
+  switchToNextDevice: () => Promise<void>;
   pause: () => void;
   resume: () => void;
-  switchCamera: () => Promise<void>;
 }
 
-const DEFAULT_DEBOUNCE_MS = 2500;
-const DEFAULT_FPS = 10;
-const DEFAULT_QRBOX_SIZE = 240;
-const MAX_DEBOUNCE_CACHE_SIZE = 50;
-
-// Mirrors Html5QrcodeScannerState values (SCANNING = 2, PAUSED = 3) without importing html5-qrcode at module scope.
-const SCANNER_STATE_SCANNING = 2;
-const SCANNER_STATE_PAUSED = 3;
+const DEFAULT_DEBOUNCE_MS = 1200;
 
 /**
- * Checks whether the current browser environment supports camera capture.
- * Returns null when ready, or the specific blocking CameraState otherwise.
+ * Detects environment blockers before the camera is opened.
  *
- * @param {ScannerEnvironment} [env] Optional environment override for testing
- * @returns {CameraState | null} Blocking camera state or null if supported
+ * @param {ScannerEnvironment} environment Secure-context and media-device availability
+ * @returns {CameraState | null} Blocking state, or null when capture is available
  */
-export function checkScannerEnvironment(env?: ScannerEnvironment): CameraState | null {
-  const isSecure =
-    env?.isSecureContext ?? (typeof window !== 'undefined' ? window.isSecureContext : true);
-  if (!isSecure) {
+export function checkScannerEnvironment({
+  isSecureContext,
+  hasMediaDevices,
+}: ScannerEnvironment): CameraState | null {
+  if (!isSecureContext) {
     return 'insecure-context';
   }
-
-  const hasMedia =
-    env?.hasMediaDevices ??
-    (typeof navigator !== 'undefined' &&
-      typeof navigator.mediaDevices?.getUserMedia === 'function');
-  if (!hasMedia) {
+  if (!hasMediaDevices) {
     return 'unsupported';
   }
-
   return null;
 }
 
 /**
- * Maps a camera startup error from html5-qrcode / getUserMedia to a typed CameraState.
+ * Classifies a camera rejection, giving environment blockers priority over error details.
  *
- * @param {unknown} error Caught error value
- * @param {ScannerEnvironment} [env] Optional environment override for testing
- * @returns {CameraState} Classified camera failure state
+ * @param {unknown} error Rejection raised while starting or reading the camera
+ * @param {ScannerEnvironment} environment Secure-context and media-device availability
+ * @returns {CameraState} Presentable camera state
  */
-export function classifyCameraError(error: unknown, env?: ScannerEnvironment): CameraState {
-  const envIssue = checkScannerEnvironment(env);
-  if (envIssue) {
-    return envIssue;
+export function classifyCameraError(
+  error: unknown,
+  environment: ScannerEnvironment
+): CameraState {
+  const environmentBlocker = checkScannerEnvironment(environment);
+  if (environmentBlocker) {
+    return environmentBlocker;
   }
 
-  const name =
-    error && typeof error === 'object' && 'name' in error
-      ? String((error as { name: unknown }).name)
-      : '';
+  const name = error instanceof Error ? error.name : '';
   const message =
-    error instanceof Error
-      ? error.message
-      : typeof error === 'string'
-        ? error
-        : error && typeof error === 'object' && 'message' in error
-          ? String((error as { message: unknown }).message)
-          : '';
-
-  const combined = `${name} ${message}`.toLowerCase();
+    error instanceof Error ? error.message : typeof error === 'string' ? error : '';
 
   if (
     name === 'NotAllowedError' ||
     name === 'PermissionDeniedError' ||
-    combined.includes('permission denied') ||
-    combined.includes('notallowederror') ||
-    combined.includes('permission dismissed')
+    name === 'SecurityError' ||
+    /notallowed|permission denied|permission dismissed/i.test(message)
   ) {
     return 'denied';
   }
@@ -124,18 +105,17 @@ export function classifyCameraError(error: unknown, env?: ScannerEnvironment): C
   if (
     name === 'NotFoundError' ||
     name === 'DevicesNotFoundError' ||
-    combined.includes('requested device not found') ||
-    combined.includes('no cameras found') ||
-    combined.includes('no camera')
+    name === 'OverconstrainedError' ||
+    /no cameras? found|requested device not found/i.test(message)
   ) {
     return 'no-camera';
   }
 
-  if (combined.includes('secure context') || combined.includes('only secure origins')) {
+  if (/secure origin|insecure context|requires https/i.test(message)) {
     return 'insecure-context';
   }
 
-  if (name === 'NotSupportedError' || combined.includes('not supported')) {
+  if (name === 'NotSupportedError' || /not supported|unsupported/i.test(message)) {
     return 'unsupported';
   }
 
@@ -143,42 +123,50 @@ export function classifyCameraError(error: unknown, env?: ScannerEnvironment): C
 }
 
 /**
- * Returns the next camera device in the list for front/back switching.
+ * Resolves a camera state into the short explanation shown beneath the viewfinder.
  *
- * @param {readonly ScannerDevice[]} devices Available camera devices
- * @param {string | null} currentDeviceId Currently active device ID
- * @returns {ScannerDevice | null} Next device to switch to, or null when switching is not possible
+ * @param {CameraState} state Classified camera state
+ * @param {string} [detail] Raw rejection message from the browser
+ * @returns {string} Explanation for door staff
+ */
+function cameraHelpMessage(state: CameraState, detail = ''): string {
+  switch (state) {
+    case 'insecure-context':
+      return 'Camera access requires HTTPS or localhost. Open the scanner over a secure connection.';
+    case 'unsupported':
+      return 'This browser does not support camera scanning. Try a recent mobile browser.';
+    case 'denied':
+      return 'Camera permission was denied. Enable it in your browser site settings, then start again.';
+    case 'no-camera':
+      return 'No camera was found on this device.';
+    default:
+      return detail || 'The camera could not be started. Try again.';
+  }
+}
+
+/**
+ * Returns the next camera in the list, wrapping back to the first one.
+ *
+ * @param {ScannerDevice[]} devices Cameras discovered on the device
+ * @param {string | null} currentDeviceId Currently selected camera identifier
+ * @returns {ScannerDevice | null} Next camera, or null when switching is impossible
  */
 export function getNextCameraDevice(
-  devices: readonly ScannerDevice[],
+  devices: ScannerDevice[],
   currentDeviceId: string | null
 ): ScannerDevice | null {
   if (devices.length < 2) {
     return null;
   }
-
-  const currentIndex = currentDeviceId
-    ? devices.findIndex((device) => device.id === currentDeviceId)
-    : -1;
-
-  const nextIndex = currentIndex === -1 ? 0 : (currentIndex + 1) % devices.length;
-  return devices[nextIndex] ?? null;
-}
-
-export interface DecodeDebounceInput {
-  token: string;
-  isPaused: boolean;
-  lastSeenMs: number | undefined;
-  nowMs: number;
-  cooldownMs: number;
+  const currentIndex = devices.findIndex((device) => device.id === currentDeviceId);
+  return devices[(currentIndex + 1) % devices.length];
 }
 
 /**
- * Determines whether a decoded QR token should trigger an admission check,
- * enforcing pause gating and per-token cooldown debouncing.
+ * Applies pause and per-token debounce rules to a decoded value.
  *
- * @param {DecodeDebounceInput} input Token, pause flag, previous timestamp and cooldown
- * @returns {boolean} True when the decode should be forwarded
+ * @param {DecodeAcceptanceInput} input Decode, clock and cooldown values
+ * @returns {boolean} True when the decode should be reported to the caller
  */
 export function shouldAcceptDecode({
   token,
@@ -186,333 +174,268 @@ export function shouldAcceptDecode({
   lastSeenMs,
   nowMs,
   cooldownMs,
-}: DecodeDebounceInput): boolean {
-  if (isPaused) {
+}: DecodeAcceptanceInput): boolean {
+  const trimmed = token.trim();
+  if (isPaused || !trimmed) {
     return false;
   }
-
-  if (token.trim().length === 0) {
-    return false;
-  }
-
-  if (lastSeenMs !== undefined && nowMs - lastSeenMs < cooldownMs) {
-    return false;
-  }
-
-  return true;
+  return lastSeenMs === undefined || nowMs - lastSeenMs >= cooldownMs;
 }
 
 /**
- * Returns true when an Html5Qrcode instance is in a state that requires stop() cleanup.
+ * Reports whether the scanner state allows a camera stream to be stopped.
+ * Values follow Html5QrcodeScannerState: 2 = SCANNING, 3 = PAUSED.
  *
- * @param {number} state Numeric Html5QrcodeScannerState value
- * @returns {boolean} True if scanning or paused
+ * @param {number} state Numeric scanner state
+ * @returns {boolean} True when a running stream can be stopped
  */
 export function isScannerStoppableState(state: number): boolean {
-  return state === SCANNER_STATE_SCANNING || state === SCANNER_STATE_PAUSED;
-}
-
-async function stopScannerInstance(scanner: Html5Qrcode | null): Promise<void> {
-  if (!scanner) {
-    return;
-  }
-
-  try {
-    if (isScannerStoppableState(scanner.getState())) {
-      await scanner.stop();
-    }
-  } catch {
-    // Ignore stop errors when the underlying media track has already ended.
-  }
-
-  try {
-    scanner.clear();
-  } catch {
-    // Ignore clear errors if the container was already unmounted.
-  }
+  return state === 2 || state === 3;
 }
 
 /**
- * Manages the html5-qrcode camera lifecycle: environment-facing startup,
- * device enumeration/switching, clean shutdown on unmount or tab hide,
- * pause/resume control, and per-token decode debouncing.
+ * Owns the optical scanner lifecycle without performing any check-in request.
+ * The camera is released on unmount and whenever the tab becomes hidden, and
+ * repeated decodes of the same token are suppressed during the debounce window.
  *
- * This hook never calls the backend API; decoded tokens are emitted via `onDecode`.
- *
- * @param {UseQrScannerOptions} options Scanner element ID, decode callback and timings
- * @returns {UseQrScannerResult} Camera state, device controls and lifecycle actions
+ * @param {UseQrScannerOptions} options Scanner element, decode callback and debounce window
+ * @returns {UseQrScannerResult} Camera state, devices and lifecycle controls
  */
 export function useQrScanner({
   elementId,
   onDecode,
   debounceMs = DEFAULT_DEBOUNCE_MS,
-  fps = DEFAULT_FPS,
-  qrboxSize = DEFAULT_QRBOX_SIZE,
-  autoStart = false,
 }: UseQrScannerOptions): UseQrScannerResult {
-  const [cameraState, setCameraState] = useState<CameraState>('idle');
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [devices, setDevices] = useState<ScannerDevice[]>([]);
+  const [state, setState] = useState<CameraState>('idle');
+  const [devices, setDevices] = useState<QrScannerDevice[]>([]);
   const [activeDeviceId, setActiveDeviceId] = useState<string | null>(null);
-  const [isPaused, setIsPaused] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const scannerRef = useRef<Html5Qrcode | null>(null);
-  const isMountedRef = useRef(true);
-  const isStartingRef = useRef(false);
-  const isPausedRef = useRef(false);
-  const activeDeviceIdRef = useRef<string | null>(null);
+  const mountedRef = useRef(true);
+  const generationRef = useRef(0);
   const onDecodeRef = useRef(onDecode);
-  const debounceCacheRef = useRef<Map<string, number>>(new Map());
+  const lastTokenRef = useRef<string | null>(null);
+  const lastDecodedAtRef = useRef(0);
+  const pausedRef = useRef(false);
+  const resumeDeviceRef = useRef<string | null>(null);
+  const wasRunningRef = useRef(false);
 
   useEffect(() => {
     onDecodeRef.current = onDecode;
   }, [onDecode]);
 
-  useEffect(() => {
-    activeDeviceIdRef.current = activeDeviceId;
-  }, [activeDeviceId]);
-
-  const stop = useCallback(async () => {
-    isStartingRef.current = false;
-    const instance = scannerRef.current;
-    scannerRef.current = null;
-
-    await stopScannerInstance(instance);
-
-    if (isMountedRef.current) {
-      isPausedRef.current = false;
-      setIsPaused(false);
-      setCameraState('idle');
+  const applyState = useCallback((next: CameraState, message: string | null = null) => {
+    if (!mountedRef.current) {
+      return;
     }
+    setState(next);
+    setErrorMessage(message);
   }, []);
 
-  const start = useCallback(
-    async (overrideDeviceId?: string) => {
-      if (isStartingRef.current) {
+  const handleDecode = useCallback(
+    (token: string) => {
+      const trimmed = token.trim();
+      const now = Date.now();
+      const accepted = shouldAcceptDecode({
+        token: trimmed,
+        isPaused: pausedRef.current,
+        lastSeenMs: trimmed === lastTokenRef.current ? lastDecodedAtRef.current : undefined,
+        nowMs: now,
+        cooldownMs: debounceMs,
+      });
+      if (!accepted) {
         return;
       }
-
-      const envIssue = checkScannerEnvironment();
-      if (envIssue) {
-        setCameraState(envIssue);
-        setErrorMessage(null);
-        return;
-      }
-
-      isStartingRef.current = true;
-      setCameraState('requesting');
-      setErrorMessage(null);
-      isPausedRef.current = false;
-      setIsPaused(false);
-
-      if (scannerRef.current) {
-        const previous = scannerRef.current;
-        scannerRef.current = null;
-        await stopScannerInstance(previous);
-      }
-
-      try {
-        const { Html5Qrcode } = await import('html5-qrcode');
-
-        const isHidden =
-          typeof document !== 'undefined' && document.visibilityState === 'hidden';
-        if (!isMountedRef.current || isHidden) {
-          isStartingRef.current = false;
-          if (isMountedRef.current) {
-            setCameraState('idle');
-          }
-          return;
-        }
-
-        const scanner = new Html5Qrcode(elementId, { verbose: false });
-        scannerRef.current = scanner;
-
-        const targetDeviceId = overrideDeviceId ?? activeDeviceIdRef.current;
-        const cameraConfig: string | MediaTrackConstraints = targetDeviceId
-          ? targetDeviceId
-          : { facingMode: 'environment' };
-
-        await scanner.start(
-          cameraConfig,
-          {
-            fps,
-            qrbox: { width: qrboxSize, height: qrboxSize },
-          },
-          (decodedText) => {
-            const nowMs = Date.now();
-            const cache = debounceCacheRef.current;
-            const lastSeenMs = cache.get(decodedText);
-
-            if (
-              !shouldAcceptDecode({
-                token: decodedText,
-                isPaused: isPausedRef.current,
-                lastSeenMs,
-                nowMs,
-                cooldownMs: debounceMs,
-              })
-            ) {
-              return;
-            }
-
-            if (cache.size >= MAX_DEBOUNCE_CACHE_SIZE) {
-              const oldestKey = cache.keys().next().value;
-              if (oldestKey !== undefined) {
-                cache.delete(oldestKey);
-              }
-            }
-
-            cache.set(decodedText, nowMs);
-            onDecodeRef.current(decodedText);
-          },
-          () => {
-            // Frame-level decode misses are expected while aiming the viewfinder.
-          }
-        );
-
-        const hiddenAfterStart =
-          typeof document !== 'undefined' && document.visibilityState === 'hidden';
-        if (!isMountedRef.current || hiddenAfterStart) {
-          scannerRef.current = null;
-          await stopScannerInstance(scanner);
-          isStartingRef.current = false;
-          if (isMountedRef.current) {
-            setCameraState('idle');
-          }
-          return;
-        }
-
-        isStartingRef.current = false;
-        setCameraState('active');
-
-        try {
-          const enumerated = await Html5Qrcode.getCameras();
-          if (!isMountedRef.current) {
-            return;
-          }
-
-          const mappedDevices: ScannerDevice[] = enumerated.map((device, index) => ({
-            id: device.id,
-            label: device.label || `Camera ${index + 1}`,
-          }));
-          setDevices(mappedDevices);
-
-          if (overrideDeviceId) {
-            setActiveDeviceId(overrideDeviceId);
-          } else if (!activeDeviceIdRef.current && mappedDevices.length > 0) {
-            let runningDeviceId: string | undefined;
-            try {
-              runningDeviceId = scanner.getRunningTrackSettings()?.deviceId;
-            } catch {
-              runningDeviceId = undefined;
-            }
-            if (runningDeviceId && mappedDevices.some((d) => d.id === runningDeviceId)) {
-              setActiveDeviceId(runningDeviceId);
-            }
-          }
-        } catch {
-          // Device enumeration failure should not interrupt an active camera stream.
-        }
-      } catch (error) {
-        isStartingRef.current = false;
-        scannerRef.current = null;
-
-        if (isMountedRef.current) {
-          setCameraState(classifyCameraError(error));
-          setErrorMessage(error instanceof Error ? error.message : String(error));
-        }
-      }
+      lastTokenRef.current = trimmed;
+      lastDecodedAtRef.current = now;
+      onDecodeRef.current(trimmed);
     },
-    [debounceMs, elementId, fps, qrboxSize]
+    [debounceMs]
   );
 
-  const pause = useCallback(() => {
+  const stop = useCallback(async () => {
     const scanner = scannerRef.current;
+    scannerRef.current = null;
     if (!scanner) {
       return;
     }
 
     try {
-      if (scanner.getState() === SCANNER_STATE_SCANNING) {
-        scanner.pause(true);
-        isPausedRef.current = true;
-        setIsPaused(true);
+      if (isScannerStoppableState(scanner.getState())) {
+        await scanner.stop();
       }
+      scanner.clear();
     } catch {
-      // Ignore pause errors if scanner transitioned concurrently.
+      // The camera may already have been released by the browser.
+    }
+
+    pausedRef.current = false;
+    lastTokenRef.current = null;
+    if (mountedRef.current) {
+      setState('idle');
+      setActiveDeviceId(null);
+    }
+  }, []);
+
+  const start = useCallback(async () => {
+    if (!mountedRef.current || scannerRef.current) {
+      return;
+    }
+
+    const generation = ++generationRef.current;
+    applyState('requesting');
+
+    try {
+      const { Html5Qrcode, Html5QrcodeSupportedFormats } = await import('html5-qrcode');
+      if (!mountedRef.current || generation !== generationRef.current) {
+        return;
+      }
+
+      const blocker = checkScannerEnvironment({
+        isSecureContext: typeof window === 'undefined' || window.isSecureContext,
+        hasMediaDevices:
+          typeof navigator !== 'undefined' && Boolean(navigator.mediaDevices?.getUserMedia),
+      });
+      if (blocker) {
+        applyState(blocker, cameraHelpMessage(blocker));
+        return;
+      }
+
+      const available = await Html5Qrcode.getCameras();
+      if (!mountedRef.current || generation !== generationRef.current) {
+        return;
+      }
+      if (available.length === 0) {
+        applyState('no-camera', 'No camera was found on this device.');
+        return;
+      }
+
+      const scanner = new Html5Qrcode(elementId, {
+        verbose: false,
+        formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
+      });
+      const target = resumeDeviceRef.current ?? { facingMode: 'environment' };
+
+      await scanner.start(
+        target,
+        { fps: 10, qrbox: { width: 240, height: 240 } },
+        handleDecode,
+        () => {
+          // Frame-level decode misses are expected while a QR is being aligned.
+        }
+      );
+
+      if (!mountedRef.current || generation !== generationRef.current) {
+        if (isScannerStoppableState(scanner.getState())) {
+          await scanner.stop().catch(() => undefined);
+        }
+        scanner.clear();
+        return;
+      }
+
+      const runningId = scanner.getRunningTrackSettings().deviceId ?? null;
+      scannerRef.current = scanner;
+      resumeDeviceRef.current = runningId;
+      pausedRef.current = false;
+      setDevices(available.map((device) => ({ id: device.id, label: device.label })));
+      setActiveDeviceId(runningId);
+      applyState('active');
+    } catch (error) {
+      if (!mountedRef.current || generation !== generationRef.current) {
+        return;
+      }
+      const failure = classifyCameraError(error, {
+        isSecureContext: typeof window === 'undefined' || window.isSecureContext,
+        hasMediaDevices:
+          typeof navigator !== 'undefined' && Boolean(navigator.mediaDevices?.getUserMedia),
+      });
+      applyState(failure, cameraHelpMessage(failure, error instanceof Error ? error.message : ''));
+    }
+  }, [applyState, elementId, handleDecode]);
+
+  const switchDevice = useCallback(
+    async (deviceId: string) => {
+      resumeDeviceRef.current = deviceId;
+      if (scannerRef.current) {
+        await stop();
+      }
+      await start();
+    },
+    [start, stop]
+  );
+
+  const switchToNextDevice = useCallback(async () => {
+    const next = getNextCameraDevice(devices, activeDeviceId);
+    if (next) {
+      await switchDevice(next.id);
+    }
+  }, [activeDeviceId, devices, switchDevice]);
+
+  const pause = useCallback(() => {
+    if (scannerRef.current && !pausedRef.current) {
+      scannerRef.current.pause(true);
+      pausedRef.current = true;
     }
   }, []);
 
   const resume = useCallback(() => {
-    const scanner = scannerRef.current;
-    if (!scanner) {
-      return;
-    }
-
-    try {
-      if (scanner.getState() === SCANNER_STATE_PAUSED) {
-        scanner.resume();
-        isPausedRef.current = false;
-        setIsPaused(false);
-      }
-    } catch {
-      // Ignore resume errors if scanner transitioned concurrently.
+    if (scannerRef.current && pausedRef.current) {
+      scannerRef.current.resume();
+      pausedRef.current = false;
     }
   }, []);
 
-  const switchCamera = useCallback(async () => {
-    const nextDevice = getNextCameraDevice(devices, activeDeviceId);
-    if (!nextDevice) {
-      return;
-    }
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        if (scannerRef.current) {
+          wasRunningRef.current = true;
+          void stop();
+        }
+        return;
+      }
 
-    await start(nextDevice.id);
-  }, [activeDeviceId, devices, start]);
+      if (wasRunningRef.current) {
+        wasRunningRef.current = false;
+        void start();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, [start, stop]);
 
   useEffect(() => {
-    isMountedRef.current = true;
-
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') {
-        void stop();
-      }
-    };
-
-    if (typeof document !== 'undefined') {
-      document.addEventListener('visibilitychange', handleVisibilityChange);
-    }
-
-    if (autoStart) {
-      queueMicrotask(() => {
-        if (isMountedRef.current) {
-          void start();
-        }
-      });
-    }
-
+    mountedRef.current = true;
     return () => {
-      isMountedRef.current = false;
-      if (typeof document !== 'undefined') {
-        document.removeEventListener('visibilitychange', handleVisibilityChange);
-      }
-      const instance = scannerRef.current;
+      mountedRef.current = false;
+      generationRef.current += 1;
+      const scanner = scannerRef.current;
       scannerRef.current = null;
-      void stopScannerInstance(instance);
+      if (scanner) {
+        try {
+          if (isScannerStoppableState(scanner.getState())) {
+            void scanner.stop();
+          }
+          scanner.clear();
+        } catch {
+          // Nothing to release when the camera never started.
+        }
+      }
     };
-  }, [autoStart, start, stop]);
+  }, []);
 
   return {
-    cameraState,
-    errorMessage,
+    state,
     devices,
     activeDeviceId,
-    canSwitchCamera: devices.length > 1,
-    isPaused,
+    errorMessage,
     start,
     stop,
+    switchDevice,
+    switchToNextDevice,
     pause,
     resume,
-    switchCamera,
   };
 }
-
