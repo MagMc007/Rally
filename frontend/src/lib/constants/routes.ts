@@ -27,7 +27,6 @@ export const ROUTES = {
     EDIT_EVENT: (id: string) => `/organizer/events/${id}/edit`,
     EVENT_OVERVIEW: (id: string) => `/organizer/events/${id}`,
     TICKET_TYPES: (id: string) => `/organizer/events/${id}/ticket-types`,
-    CHECK_IN: '/organizer/check-in',
     EVENT_CHECK_IN: (id: string) => `/organizer/events/${id}/check-in`,
     SALES: (id: string) => `/organizer/events/${id}/sales`,
     ATTENDEES: (id: string) => `/organizer/events/${id}/attendees`,

@@ -18,10 +18,11 @@ function RequireAuthContent({ children, fallback }: RequireAuthProps): React.Rea
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const dispatch = useAppDispatch();
-  const { isAuthenticated, isLoading } = useSession();
+  const { isAuthenticated, isLoading, isFetching } = useSession();
+  const isPendingSession = isLoading || (isFetching && !isAuthenticated);
 
   useEffect(() => {
-    if (!isLoading && !isAuthenticated) {
+    if (!isPendingSession && !isAuthenticated) {
       const currentQuery = searchParams.toString();
       const currentPath = currentQuery ? `${pathname}?${currentQuery}` : pathname;
 
@@ -29,9 +30,9 @@ function RequireAuthContent({ children, fallback }: RequireAuthProps): React.Rea
       const targetUrl = `${ROUTES.LOGIN}?next=${encodeURIComponent(currentPath)}`;
       router.replace(targetUrl);
     }
-  }, [isLoading, isAuthenticated, pathname, searchParams, dispatch, router]);
+  }, [isPendingSession, isAuthenticated, pathname, searchParams, dispatch, router]);
 
-  if (isLoading) {
+  if (isPendingSession) {
     return <>{fallback ?? <LoadingState message="Checking session..." variant="fullscreen" />}</>;
   }
 

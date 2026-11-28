@@ -4,7 +4,6 @@ import type {
   EventDetail,
   EventListQuery,
   EventListResponse,
-  TicketTypeTier,
   UpdateEventRequest,
 } from '../types/event.types';
 
@@ -52,22 +51,6 @@ export const eventsApi = baseApi.injectEndpoints({
         method: 'GET',
       }),
       providesTags: (_result, _error, id) => [{ type: 'Event' as const, id }],
-    }),
-
-    /**
-     * Retrieves live ticket tiers and remaining inventory allocations for a given event.
-     *
-     * @param {string} eventId Unique event identifier
-     * @returns {Promise<TicketTypeTier[]>} Array of active ticket tiers
-     */
-    listTicketTypes: builder.query<TicketTypeTier[], string>({
-      query: (eventId) => ({
-        url: `/api/events/${eventId}/ticket-types`,
-        method: 'GET',
-      }),
-      providesTags: (_result, _error, eventId) => [
-        { type: 'TicketType' as const, id: eventId },
-      ],
     }),
 
     /**
@@ -151,8 +134,6 @@ export const {
   useLazyListEventsQuery,
   useGetEventQuery,
   useLazyGetEventQuery,
-  useListTicketTypesQuery,
-  useLazyListTicketTypesQuery,
   useCreateEventMutation,
   useUpdateEventMutation,
   useDeleteEventMutation,

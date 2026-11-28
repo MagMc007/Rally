@@ -25,10 +25,11 @@ function RequireRoleContent({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const dispatch = useAppDispatch();
-  const { user, role, isAuthenticated, isLoading } = useSession();
+  const { user, role, isAuthenticated, isLoading, isFetching } = useSession();
+  const isPendingSession = isLoading || (isFetching && !isAuthenticated);
 
   useEffect(() => {
-    if (!isLoading && !isAuthenticated) {
+    if (!isPendingSession && !isAuthenticated) {
       const currentQuery = searchParams.toString();
       const currentPath = currentQuery ? `${pathname}?${currentQuery}` : pathname;
 
@@ -36,9 +37,9 @@ function RequireRoleContent({
       const targetUrl = `${ROUTES.LOGIN}?next=${encodeURIComponent(currentPath)}`;
       router.replace(targetUrl);
     }
-  }, [isLoading, isAuthenticated, pathname, searchParams, dispatch, router]);
+  }, [isPendingSession, isAuthenticated, pathname, searchParams, dispatch, router]);
 
-  if (isLoading) {
+  if (isPendingSession) {
     return <>{fallback ?? <LoadingState message="Authorizing..." variant="fullscreen" />}</>;
   }
 

@@ -7,6 +7,16 @@ import type {
   SignupRequest,
 } from '../types/auth.types';
 
+function syncSessionOnAuth(
+  dispatch: (action: unknown) => unknown,
+  user?: AuthUser
+): void {
+  if (user) {
+    dispatch(authApi.util.updateQueryData('getMe', undefined, () => user));
+  }
+  dispatch(setSessionExpired(false));
+}
+
 /**
  * Authentication and session management API slice.
  * Dynamically injects endpoints into the root baseApi instance.
@@ -28,8 +38,8 @@ export const authApi = baseApi.injectEndpoints({
       invalidatesTags: ['Auth', 'Me'],
       async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
         try {
-          await queryFulfilled;
-          dispatch(setSessionExpired(false));
+          const { data } = await queryFulfilled;
+          syncSessionOnAuth(dispatch, data?.user);
         } catch {
           // Errors handled by caller or baseQuery
         }
@@ -48,8 +58,8 @@ export const authApi = baseApi.injectEndpoints({
       invalidatesTags: ['Auth', 'Me'],
       async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
         try {
-          await queryFulfilled;
-          dispatch(setSessionExpired(false));
+          const { data } = await queryFulfilled;
+          syncSessionOnAuth(dispatch, data?.user);
         } catch {
           // Errors handled by caller or baseQuery
         }

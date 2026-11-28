@@ -9,6 +9,7 @@ import type {
   TicketTypeTier,
   UpdateTicketTypeRequest,
 } from '../types/ticket.types';
+import type { CheckInRequest, CheckInResult } from '../types/checkIn.types';
 
 /**
  * Ticket tier configuration and inventory management API endpoints.
@@ -63,6 +64,28 @@ export const ticketsApi = baseApi.injectEndpoints({
       providesTags: (_result, _error, { ticketId }) => [
         { type: 'Ticket' as const, id: ticketId },
       ],
+    }),
+
+    /**
+     * Redeems a signed pass at the door through the check-in endpoint.
+     * Only a successful redemption refreshes the forward-looking report caches.
+     *
+     * @param {CheckInRequest} payload Signed token and the event being served
+     * @returns {Promise<CheckInResult>} Confirmation returned by the backend
+     */
+    checkIn: builder.mutation<CheckInResult, CheckInRequest>({
+      query: (payload) => ({
+        url: '/api/tickets/check-in',
+        method: 'POST',
+        body: payload,
+      }),
+      invalidatesTags: (_result, error, { eventId }) =>
+        error
+          ? []
+          : [
+              { type: 'Attendee' as const, id: eventId },
+              { type: 'EventAnalytics' as const, id: eventId },
+            ],
     }),
 
     /**
@@ -160,6 +183,7 @@ export const {
   useGetTicketQuery,
   useLazyGetTicketQuery,
   useGetTicketQrQuery,
+  useCheckInMutation,
   useListTicketTypesQuery,
   useLazyListTicketTypesQuery,
   useCreateTicketTypeMutation,

@@ -151,10 +151,11 @@ export const ORGANIZER_NAV_ITEMS: NavItem[] = [
   },
   {
     id: 'check-in',
-    label: 'CHECK-IN SCANNER',
-    href: ROUTES.ORGANIZER.CHECK_IN,
+    label: 'EVENTS & CHECK-IN',
+    href: ROUTES.ORGANIZER.EVENTS,
     icon: QrCode,
     allowedRoles: ['ORGANIZER', 'ADMIN'],
+    exact: true,
   },
   {
     id: 'analytics',
