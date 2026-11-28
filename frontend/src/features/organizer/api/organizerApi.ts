@@ -4,9 +4,43 @@ import type {
   OrganizerApplication,
   ApplyOrganizerRequest,
 } from '../types/organizer.types';
+import type {
+  OrganizerDashboardData,
+  EventSalesData,
+  EventAttendeesData,
+  EventAnalyticsData,
+  AttendeeExportResult,
+  EventReportQuery,
+  EventAttendeesQuery,
+  AttendeeExportQuery,
+} from '../types/report.types';
 
 /**
- * Organizer onboarding and verification application API endpoints.
+ * Reads a CSV download response without generating content in the browser.
+ * JSON error envelopes are returned as parsed objects so the shared base query
+ * can normalize them; successful streams are returned with the server filename.
+ *
+ * @param {Response} response Raw fetch response from the export endpoint
+ * @returns {Promise<unknown>} Parsed error payload or the downloaded blob result
+ */
+async function handleAttendeeExportResponse(response: Response): Promise<unknown> {
+  const contentType = response.headers.get('content-type') ?? '';
+  if (contentType.includes('application/json')) {
+    return response.json();
+  }
+
+  const blob = await response.blob();
+  const disposition = response.headers.get('content-disposition') ?? '';
+  const filenameMatch = /filename="?([^";]+)"?/i.exec(disposition);
+
+  return {
+    blob,
+    filename: filenameMatch?.[1]?.trim() || 'attendees.csv',
+  } satisfies AttendeeExportResult;
+}
+
+/**
+ * Organizer onboarding and reporting API endpoints.
  * Injected dynamically into the centralized baseApi slice.
  */
 export const organizerApi = baseApi.injectEndpoints({
@@ -52,6 +86,86 @@ export const organizerApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['Application'],
     }),
+
+    /**
+     * Retrieves cross-event totals and financial metrics for the current organizer.
+     *
+     * @returns {Promise<OrganizerDashboardData>} Dashboard aggregates from the API
+     */
+    getOrganizerDashboard: builder.query<OrganizerDashboardData, void>({
+      query: () => ({
+        url: '/api/organizers/dashboard',
+        method: 'GET',
+      }),
+      providesTags: [{ type: 'OrganizerDashboard' as const, id: 'LIST' }],
+    }),
+
+    /**
+     * Retrieves the sales breakdown for one owned event.
+     *
+     * @param {EventReportQuery} args Event identifier and optional ISO date boundaries
+     * @returns {Promise<EventSalesData>} Revenue figures and per-tier sales
+     */
+    getEventSales: builder.query<EventSalesData, EventReportQuery>({
+      query: ({ eventId, from, to }) => ({
+        url: `/api/events/${eventId}/sales`,
+        method: 'GET',
+        params: { from, to },
+      }),
+      providesTags: (_result, _error, { eventId }) => [
+        { type: 'EventSales' as const, id: eventId },
+      ],
+    }),
+
+    /**
+     * Retrieves the paginated attendee roster for one owned event.
+     *
+     * @param {EventAttendeesQuery} args Event identifier, filters and pagination
+     * @returns {Promise<EventAttendeesData>} Attendee rows and pagination metadata
+     */
+    getEventAttendees: builder.query<EventAttendeesData, EventAttendeesQuery>({
+      query: ({ eventId, search, status, page, limit }) => ({
+        url: `/api/events/${eventId}/attendees`,
+        method: 'GET',
+        params: { search, status, page, limit },
+      }),
+      providesTags: (_result, _error, { eventId }) => [
+        { type: 'Attendee' as const, id: eventId },
+      ],
+    }),
+
+    /**
+     * Retrieves check-in, capacity and daily sales metrics for one owned event.
+     *
+     * @param {EventReportQuery} args Event identifier and optional ISO date boundaries
+     * @returns {Promise<EventAnalyticsData>} Backend-computed analytics payload
+     */
+    getEventAnalytics: builder.query<EventAnalyticsData, EventReportQuery>({
+      query: ({ eventId, from, to }) => ({
+        url: `/api/events/${eventId}/analytics`,
+        method: 'GET',
+        params: { from, to },
+      }),
+      providesTags: (_result, _error, { eventId }) => [
+        { type: 'EventAnalytics' as const, id: eventId },
+      ],
+    }),
+
+    /**
+     * Downloads the filtered attendee roster as a CSV attachment.
+     * Triggered on demand and intentionally uncached.
+     *
+     * @param {AttendeeExportQuery} args Event identifier and optional roster filters
+     * @returns {Promise<AttendeeExportResult>} Downloaded blob and server filename
+     */
+    exportEventAttendees: builder.mutation<AttendeeExportResult, AttendeeExportQuery>({
+      query: ({ eventId, search, status }) => ({
+        url: `/api/events/${eventId}/attendees/export`,
+        method: 'GET',
+        params: { search, status },
+        responseHandler: handleAttendeeExportResponse,
+      }),
+    }),
   }),
   overrideExisting: false,
 });
@@ -60,5 +174,9 @@ export const {
   useGetMyApplicationQuery,
   useLazyGetMyApplicationQuery,
   useApplyOrganizerMutation,
+  useGetOrganizerDashboardQuery,
+  useGetEventSalesQuery,
+  useGetEventAttendeesQuery,
+  useGetEventAnalyticsQuery,
+  useExportEventAttendeesMutation,
 } = organizerApi;
-

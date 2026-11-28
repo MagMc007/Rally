@@ -1,13 +1,32 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import Link from 'next/link';
-import { RequireRole } from '@/features/auth';
+import { RequireRole, useSession } from '@/features/auth';
 import { LogoMark } from '@/components/layout/LogoMark';
-import { SidebarNav, UserMenu, ORGANIZER_NAV_ITEMS } from '@/components/navigation';
+import { SidebarNav, ORGANIZER_NAV_ITEMS } from '@/components/navigation';
 import { useTheme } from '@/lib/hooks/useTheme';
-import { ROUTES } from '@/lib/constants/routes';
 import { Sun, Moon, Menu, X } from 'lucide-react';
+
+/**
+ * Builds the two-letter avatar label shown beside the sidebar user identity.
+ *
+ * @param {string | null} name Display name of the signed-in user
+ * @param {string | null} email Email address used as a fallback source
+ * @returns {string} Uppercase initials for the avatar
+ */
+function getSidebarInitials(name: string | null, email: string | null): string {
+  if (name && name.trim().length > 0) {
+    const parts = name.trim().split(/\s+/);
+    if (parts.length >= 2) {
+      return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+    }
+    return name.slice(0, 2).toUpperCase();
+  }
+  if (email && email.trim().length > 0) {
+    return email.slice(0, 2).toUpperCase();
+  }
+  return 'US';
+}
 
 /**
  * Organizer workspace layout shell enforcing organizer role permissions,
@@ -22,7 +41,11 @@ export default function OrganizerLayout({
   children: React.ReactNode;
 }): React.ReactElement {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [profileExpanded, setProfileExpanded] = useState(false);
   const { theme, toggleTheme } = useTheme();
+  const { user, isAuthenticated } = useSession();
+  const displayName = user?.name || (user?.email ? user.email.split('@')[0] : 'User');
+  const initials = getSidebarInitials(user?.name ?? null, user?.email ?? null);
 
   const themeBtnRef = useRef<HTMLButtonElement | null>(null);
   const splashCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -169,61 +192,74 @@ export default function OrganizerLayout({
   return (
     <RequireRole allowedRoles={['ORGANIZER', 'ADMIN']}>
       <div className="organizer-root selection:bg-[var(--fg)] selection:text-[var(--bg)]">
-        {/* Top Navbar */}
-        <header className="organizer-topbar">
-          <div className="organizer-topbar-inner">
-            <div className="organizer-brand-group">
-              <Link
-                href={ROUTES.ORGANIZER.DASHBOARD}
-                className="organizer-brand-btn"
-                aria-label="Organizer Dashboard Home"
-              >
-                <LogoMark />
-                <span className="organizer-brand-text">Rally</span>
-              </Link>
-            </div>
-
-            <div className="organizer-top-actions">
-              <button
-                ref={themeBtnRef}
-                type="button"
-                className="organizer-icon-btn theme-toggle"
-                onClick={handleToggleTheme}
-                aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-                title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              >
-                {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
-              </button>
-
-              <UserMenu align="end" />
-
-              <button
-                type="button"
-                className="organizer-mobile-menu-btn"
-                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
-                aria-expanded={mobileMenuOpen}
-              >
-                {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
-              </button>
-            </div>
-          </div>
-        </header>
+        <button
+          type="button"
+          className="organizer-icon-btn organizer-mobile-menu-btn"
+          onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+          aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
+          aria-expanded={mobileMenuOpen}
+        >
+          {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
+        </button>
 
         {/* Main Shell with Sidebar */}
         <div className="organizer-shell">
           {/* Left Sidebar */}
           <aside className={`organizer-sidebar ${mobileMenuOpen ? 'mobile-open' : ''}`}>
+            <div className="organizer-sidebar-brand" aria-label="Rally">
+              <LogoMark />
+              <span className="organizer-brand-text">Rally</span>
+            </div>
+
             <SidebarNav
               items={ORGANIZER_NAV_ITEMS}
               variant="organizer"
               onItemClick={() => setMobileMenuOpen(false)}
             />
 
-            <div className="organizer-sidebar-footer">
-              <span className="sidebar-version-tag">RALLY ORGANIZER v2.4</span>
-              <span className="sidebar-chapa-note">CHAPA VERIFIED · BIRR</span>
-            </div>
+            {isAuthenticated && user ? (
+              <div className="mt-auto flex items-start gap-2.5 border-t border-[var(--line)] pt-4">
+                <button
+                  type="button"
+                  onClick={() => setProfileExpanded((prev) => !prev)}
+                  aria-expanded={profileExpanded}
+                  aria-label="Toggle full profile details"
+                  className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left"
+                >
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--fg)] font-mono text-[11px] font-bold text-[var(--bg)] select-none">
+                    {initials}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <span
+                      className={`block font-mono text-xs font-medium text-[var(--fg)] ${
+                        profileExpanded ? 'break-words whitespace-normal' : 'truncate'
+                      }`}
+                    >
+                      {displayName}
+                    </span>
+                    {user.email && (
+                      <span
+                        className={`block font-mono text-[11px] text-[var(--muted)] ${
+                          profileExpanded ? 'break-all whitespace-normal' : 'truncate'
+                        }`}
+                      >
+                        {user.email}
+                      </span>
+                    )}
+                  </div>
+                </button>
+                <button
+                  ref={themeBtnRef}
+                  type="button"
+                  className="organizer-icon-btn theme-toggle shrink-0"
+                  onClick={handleToggleTheme}
+                  aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+                  title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+                >
+                  {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+                </button>
+              </div>
+            ) : null}
           </aside>
 
           {/* Content Area */}

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import {
+  BarChart3,
   Calendar,
   DollarSign,
   Edit,
@@ -13,6 +14,7 @@ import {
   QrCode,
   Ticket,
   Trash2,
+  Users,
 } from 'lucide-react';
 import { useGetEventQuery, useDeleteEventMutation } from '@/features/events/api/eventsApi';
 import { useListTicketTypesQuery } from '@/features/tickets/api/ticketsApi';
@@ -146,6 +148,22 @@ export default function OrganizerEventOverviewPage(): React.ReactElement {
               <span>Edit Details</span>
             </Link>
           )}
+
+          <Link
+            href={ROUTES.ORGANIZER.SALES(event.id)}
+            className="px-4 py-2.5 rounded-full border border-[var(--line)] bg-[var(--surface)] font-mono text-xs uppercase font-bold tracking-wider text-[var(--fg)] hover:border-[var(--fg)] transition-all flex items-center gap-1.5"
+          >
+            <BarChart3 size={13} />
+            <span>Sales</span>
+          </Link>
+
+          <Link
+            href={ROUTES.ORGANIZER.ATTENDEES(event.id)}
+            className="px-4 py-2.5 rounded-full border border-[var(--line)] bg-[var(--surface)] font-mono text-xs uppercase font-bold tracking-wider text-[var(--fg)] hover:border-[var(--fg)] transition-all flex items-center gap-1.5"
+          >
+            <Users size={13} />
+            <span>Attendees</span>
+          </Link>
 
           <Link
             href={ROUTES.EVENT_DETAIL(event.id)}
