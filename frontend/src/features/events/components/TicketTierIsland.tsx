@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { Share2, Check } from 'lucide-react';
 import type { EventStatus } from '@/types/common';
 import { TicketSelector } from '@/features/orders';
-import { useListTicketTypesQuery } from '../api/eventsApi';
+import { useListTicketTypesQuery } from '@/features/tickets/api/ticketsApi';
 import type { TicketTypeTier } from '../types/event.types';
 
 export interface TicketTierIslandProps {

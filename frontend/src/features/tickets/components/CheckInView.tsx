@@ -94,9 +94,9 @@ export function CheckInView({
           <span className="font-mono text-xs font-bold uppercase tracking-[0.12em] text-emerald-400">
             Live Door Control · {eventTitle}
           </span>
-          <h1 className="mt-1 font-display text-3xl font-extrabold uppercase tracking-tight text-[var(--fg)] sm:text-5xl">
+          <h4 className="mt-1 font-display text-3xl font-extrabold uppercase tracking-tight text-[var(--fg)] sm:text-5xl">
             SCAN TICKETS.
-          </h1>
+          </h4>
           <p className="mt-2 font-mono text-[0.68rem] uppercase tracking-wider text-[var(--muted)]">
             {isCheckingIn ? 'CHECKING IN…' : 'ONE TICKET, ONE ENTRY'}
           </p>
@@ -129,9 +129,9 @@ export function CheckInView({
                 <QrCode size={18} />
               </div>
               <div>
-                <h2 className="font-display text-lg font-bold uppercase tracking-tight text-[var(--fg)]">
+                <h4 className="font-display text-lg font-bold uppercase tracking-tight text-[var(--fg)]">
                   Optical Viewfinder
-                </h2>
+                </h4>
                 <p className="font-mono text-[0.65rem] text-[var(--muted)]">
                   High-speed camera verification for gate staff
                 </p>

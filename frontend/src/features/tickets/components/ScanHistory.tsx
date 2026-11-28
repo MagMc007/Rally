@@ -41,9 +41,9 @@ export function ScanHistory({ state }: ScanHistoryProps): React.ReactElement {
     <section className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-md">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-xl font-extrabold uppercase tracking-tight text-[var(--fg)]">
+          <h4 className="font-display text-xl font-extrabold uppercase tracking-tight text-[var(--fg)]">
             SESSION SCAN LOG
-          </h2>
+          </h4>
           <p className="mt-1 font-mono text-[0.68rem] uppercase tracking-wider text-[var(--muted)]">
             Feedback for this device only
           </p>
