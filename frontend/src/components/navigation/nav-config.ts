@@ -191,9 +191,16 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
   },
   {
     id: 'settlements',
-    label: 'SETTLEMENTS & FEES',
+    label: 'SETTLEMENTS',
     href: ROUTES.ADMIN.SETTLEMENTS,
     icon: Receipt,
+    allowedRoles: ['ADMIN'],
+  },
+  {
+    id: 'platform-fees',
+    label: 'PLATFORM FEES',
+    href: ROUTES.ADMIN.PLATFORM_FEES,
+    icon: CreditCard,
     allowedRoles: ['ADMIN'],
   },
   {
