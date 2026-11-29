@@ -21,3 +21,7 @@ export * from './components/FeeUpdateDialog';
 export * from './components/AuditFilters';
 export * from './components/AuditLogTable';
 export * from './components/AuditLogDetailDrawer';
+export * from './components/AdminUsersView';
+export * from './components/AdminOrganizersView';
+export * from './components/AdminApplicationDetailView';
+export * from './components/AdminModerationView';

@@ -40,6 +40,7 @@ export const ROUTES = {
     USERS: '/admin/users',
     ORGANIZERS: '/admin/organizers',
     APPLICATIONS: '/admin/organizers',
+    APPLICATION_DETAIL: (id: string) => `/admin/organizers/${id}`,
     MODERATION: '/admin/events',
     TRANSACTIONS: '/admin/transactions',
     SETTLEMENTS: '/admin/settlements',

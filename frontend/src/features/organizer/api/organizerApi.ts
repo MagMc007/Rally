@@ -1,9 +1,29 @@
 import { baseApi } from '@/lib/api/baseApi';
-import type { ApiError } from '@/types/api';
+import type { ApiError, PaginationMeta } from '@/types/api';
+import type { OrganizerVerificationStatus } from '@/types/common';
 import type {
   OrganizerApplication,
   ApplyOrganizerRequest,
+  RejectApplicationRequest,
 } from '../types/organizer.types';
+
+/**
+ * Query parameters accepted by the administrative application list.
+ */
+interface AdminApplicationListQuery {
+  status?: OrganizerVerificationStatus;
+  page?: number;
+  limit?: number;
+}
+
+/**
+ * Paginated application list after the API envelope has been unwrapped.
+ */
+interface AdminApplicationListResponse {
+  items: OrganizerApplication[];
+  meta: PaginationMeta;
+}
+
 import type {
   OrganizerDashboardData,
   EventSalesData,
@@ -85,6 +105,82 @@ export const organizerApi = baseApi.injectEndpoints({
         body,
       }),
       invalidatesTags: ['Application'],
+    }),
+
+    /**
+     * Retrieves a paginated verification queue for platform administrators.
+     *
+     * @param {AdminApplicationListQuery} params Status and pagination filters
+     * @returns {Promise<AdminApplicationListResponse>} Paginated applications
+     */
+    listApplications: builder.query<AdminApplicationListResponse, AdminApplicationListQuery>({
+      query: (params) => ({
+        url: '/api/organizers/applications',
+        method: 'GET',
+        params,
+      }),
+      providesTags: (result) => [
+        { type: 'Application' as const, id: 'LIST' },
+        ...(result?.items.map((application) => ({
+          type: 'Application' as const,
+          id: application.id,
+        })) ?? []),
+      ],
+    }),
+
+    /**
+     * Retrieves one verification application for administrative review.
+     *
+     * @param {string} id Application UUID
+     * @returns {Promise<OrganizerApplication>} Application with applicant details
+     */
+    getApplicationById: builder.query<OrganizerApplication, string>({
+      query: (id) => ({
+        url: `/api/organizers/applications/${id}`,
+        method: 'GET',
+      }),
+      providesTags: (_result, _error, id) => [{ type: 'Application' as const, id }],
+    }),
+
+    /**
+     * Approves a pending application and promotes the applicant to ORGANIZER.
+     *
+     * @param {string} id Application UUID
+     * @returns {Promise<OrganizerApplication>} Resolved application record
+     */
+    approveApplication: builder.mutation<OrganizerApplication, string>({
+      query: (id) => ({
+        url: `/api/organizers/applications/${id}/approve`,
+        method: 'PATCH',
+      }),
+      invalidatesTags: (_result, _error, id) => [
+        { type: 'Application' as const, id: 'LIST' },
+        { type: 'Application' as const, id },
+        'Me',
+        { type: 'User' as const, id: 'LIST' },
+      ],
+    }),
+
+    /**
+     * Rejects a pending application with a mandatory reason.
+     *
+     * @param {{ id: string; rejectionReason: string }} params Application and reason
+     * @returns {Promise<OrganizerApplication>} Resolved application record
+     */
+    rejectApplication: builder.mutation<
+      OrganizerApplication,
+      RejectApplicationRequest & { id: string }
+    >({
+      query: ({ id, rejectionReason }) => ({
+        url: `/api/organizers/applications/${id}/reject`,
+        method: 'PATCH',
+        body: { rejectionReason },
+      }),
+      invalidatesTags: (_result, _error, { id }) => [
+        { type: 'Application' as const, id: 'LIST' },
+        { type: 'Application' as const, id },
+        'Me',
+      ],
     }),
 
     /**
@@ -174,6 +270,11 @@ export const {
   useGetMyApplicationQuery,
   useLazyGetMyApplicationQuery,
   useApplyOrganizerMutation,
+  useListApplicationsQuery,
+  useLazyListApplicationsQuery,
+  useGetApplicationByIdQuery,
+  useApproveApplicationMutation,
+  useRejectApplicationMutation,
   useGetOrganizerDashboardQuery,
   useGetEventSalesQuery,
   useGetEventAttendeesQuery,
