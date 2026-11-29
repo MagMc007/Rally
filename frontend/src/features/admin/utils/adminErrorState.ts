@@ -42,3 +42,57 @@ export function resolveAdminMutationFailure(error: unknown): AdminMutationFailur
 
   return 'generic';
 }
+
+/**
+ * Presentation states shared by every administrative data view.
+ */
+export type AdminViewState =
+  | 'loading'
+  | 'session-expired'
+  | 'forbidden'
+  | 'rate-limited'
+  | 'error'
+  | 'empty'
+  | 'ready';
+
+/**
+ * Resolves the presentation state of an administrative view from fetch status,
+ * data presence and a normalized API error. Authentication failures are surfaced
+ * as a session-expired state because the base query owns token refresh.
+ *
+ * @param {object} params View state inputs
+ * @param {boolean} [params.isLoading] Whether the initial query is in flight
+ * @param {boolean} [params.hasData] Whether the query returned displayable data
+ * @param {unknown} [params.error] Normalized rejection value from the query
+ * @returns {AdminViewState} State the view should render
+ */
+export function resolveAdminViewState({
+  isLoading = false,
+  hasData = false,
+  error,
+}: {
+  isLoading?: boolean;
+  hasData?: boolean;
+  error?: unknown;
+}): AdminViewState {
+  if (isLoading) {
+    return 'loading';
+  }
+
+  if (error) {
+    if (isApiError(error) && error.status === 401) {
+      return 'session-expired';
+    }
+
+    const failure = resolveAdminMutationFailure(error);
+    if (failure === 'forbidden') {
+      return 'forbidden';
+    }
+    if (failure === 'rate-limited') {
+      return 'rate-limited';
+    }
+    return 'error';
+  }
+
+  return hasData ? 'ready' : 'empty';
+}

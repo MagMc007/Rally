@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveAdminMutationFailure } from './adminErrorState';
+import { resolveAdminMutationFailure, resolveAdminViewState } from './adminErrorState';
 
 describe('resolveAdminMutationFailure', () => {
   it('classifies a forbidden response', () => {
@@ -43,5 +43,45 @@ describe('resolveAdminMutationFailure', () => {
     ).toBe('generic');
     expect(resolveAdminMutationFailure(new Error('network down'))).toBe('generic');
     expect(resolveAdminMutationFailure(undefined)).toBe('generic');
+  });
+});
+
+describe('resolveAdminViewState', () => {
+  it('prefers loading while the initial query is in flight', () => {
+    expect(
+      resolveAdminViewState({
+        isLoading: true,
+        hasData: true,
+        error: { status: 403, code: 'FORBIDDEN', message: 'No access' },
+      })
+    ).toBe('loading');
+  });
+
+  it('maps session, permission and rate-limit failures to dedicated states', () => {
+    expect(
+      resolveAdminViewState({ error: { status: 401, code: 'UNAUTHORIZED', message: 'Expired' } })
+    ).toBe('session-expired');
+    expect(
+      resolveAdminViewState({ error: { status: 403, code: 'FORBIDDEN', message: 'No access' } })
+    ).toBe('forbidden');
+    expect(
+      resolveAdminViewState({
+        error: { status: 429, code: 'RATE_LIMIT_EXCEEDED', message: 'Slow down' },
+      })
+    ).toBe('rate-limited');
+  });
+
+  it('maps other failures to the generic error state', () => {
+    expect(
+      resolveAdminViewState({ error: { status: 500, code: 'INTERNAL_SERVER_ERROR', message: 'Oops' } })
+    ).toBe('error');
+    expect(
+      resolveAdminViewState({ error: { status: 409, code: 'CONFLICT', message: 'Conflict' } })
+    ).toBe('error');
+  });
+
+  it('distinguishes an empty result from a ready result', () => {
+    expect(resolveAdminViewState({ hasData: false })).toBe('empty');
+    expect(resolveAdminViewState({ hasData: true })).toBe('ready');
   });
 });
