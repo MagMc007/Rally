@@ -7,8 +7,9 @@ import { Eye, EyeOff, Sun, Moon, CheckCircle2, AlertCircle } from 'lucide-react'
 import { toast } from 'sonner';
 import { LogoMark } from '@/components/layout/LogoMark';
 import { useLoginMutation, useSignupMutation } from '../api/authApi';
-import { getSafeRedirectUrl } from '@/lib/utils/url';
+import { resolvePostLoginRedirect } from '@/lib/utils/authRedirect';
 import { ROUTES } from '@/lib/constants/routes';
+import type { UserRole } from '@/types/common';
 
 interface AuthSplitViewProps {
   initialMode: 'login' | 'signup';
@@ -234,13 +235,8 @@ export function AuthSplitView({ initialMode }: AuthSplitViewProps): React.ReactE
   const passwordConfirmError =
     submitted && mode === 'signup' && (!passwordConfirm || password !== passwordConfirm);
 
-  const getTargetRedirect = (): string => {
-    const nextParam = searchParams.get('next');
-    if (!nextParam || nextParam === ROUTES.HOME) {
-      return ROUTES.EXPLORE;
-    }
-    return getSafeRedirectUrl(nextParam, ROUTES.EXPLORE);
-  };
+  const getTargetRedirect = (role?: UserRole): string =>
+    resolvePostLoginRedirect(role, searchParams.get('next'));
 
   /**
    * Dispatches registration mutation and routes on successful response.
@@ -308,11 +304,7 @@ export function AuthSplitView({ initialMode }: AuthSplitViewProps): React.ReactE
       toast.success('Signed in successfully');
       setTimeout(() => {
         setSuccessMessage(null);
-        if (response?.user?.role === 'ORGANIZER') {
-          router.push(ROUTES.ORGANIZER.DASHBOARD);
-        } else {
-          router.push(getTargetRedirect());
-        }
+        router.push(getTargetRedirect(response?.user?.role));
       }, 500);
     } catch (err: unknown) {
       const apiError = err as { data?: { error?: { message?: string } }; message?: string };

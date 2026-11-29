@@ -37,6 +37,7 @@ export function AdminPageShell({
         description={description}
         actions={actions}
         variant="admin"
+        showBreadcrumbs={false}
       />
       {children}
     </div>

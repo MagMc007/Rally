@@ -1,18 +1,38 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
-import { RequireRole } from '@/features/auth';
+import React, { useState, useEffect, useRef } from 'react';
+import { useRouter } from 'next/navigation';
+import { RequireRole, useLogoutMutation, useSession } from '@/features/auth';
 import { LogoMark } from '@/components/layout/LogoMark';
-import { SidebarNav, Breadcrumbs, UserMenu, ADMIN_NAV_ITEMS } from '@/components/navigation';
-import { useTheme } from '@/lib/hooks/useTheme';
+import { SidebarNav, ADMIN_NAV_ITEMS } from '@/components/navigation';
 import { ROUTES } from '@/lib/constants/routes';
-import { Sun, Moon, Menu, X, ArrowUpRight } from 'lucide-react';
+import { useTheme } from '@/lib/hooks/useTheme';
+import { Sun, Moon, Menu, X, LogOut } from 'lucide-react';
 
 /**
- * Super Administrator workspace layout enforcing administrative permissions,
- * providing multi-portal hopping links, operational status monitoring indicators,
- * responsive sidebar controls, and breadcrumbs.
+ * Builds the two-letter avatar label shown beside the sidebar user identity.
+ *
+ * @param {string | null} name Display name of the signed-in user
+ * @param {string | null} email Email address used as a fallback source
+ * @returns {string} Uppercase initials for the avatar
+ */
+function getSidebarInitials(name: string | null, email: string | null): string {
+  if (name && name.trim().length > 0) {
+    const parts = name.trim().split(/\s+/);
+    if (parts.length >= 2) {
+      return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+    }
+    return name.slice(0, 2).toUpperCase();
+  }
+  if (email && email.trim().length > 0) {
+    return email.slice(0, 2).toUpperCase();
+  }
+  return 'AD';
+}
+
+/**
+ * Super Administrator workspace layout enforcing administrative permissions
+ * and rendering a rounded sidebar with branding, navigation and account controls.
  *
  * @param {{ children: React.ReactNode }} props Layout properties
  * @returns {React.ReactElement} Authenticated super admin shell layout
@@ -22,8 +42,145 @@ export default function AdminLayout({
 }: {
   children: React.ReactNode;
 }): React.ReactElement {
+  const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { theme, toggleTheme } = useTheme();
+  const { user, isAuthenticated } = useSession();
+  const [logout, { isLoading: isLoggingOut }] = useLogoutMutation();
+  const displayName = user?.name || (user?.email ? user.email.split('@')[0] : 'Admin');
+  const initials = getSidebarInitials(user?.name ?? null, user?.email ?? null);
+
+  const handleLogout = async () => {
+    try {
+      await logout().unwrap();
+    } catch {
+      // Session state is purged by the mutation lifecycle
+    } finally {
+      router.push(ROUTES.HOME);
+      router.refresh();
+    }
+  };
+
+  const themeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const splashCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const splashRafRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (splashRafRef.current) {
+        cancelAnimationFrame(splashRafRef.current);
+      }
+    };
+  }, []);
+
+  /**
+   * Toggles theme with expanding circular transition originating
+   * from the toggle button.
+   */
+  const handleToggleTheme = () => {
+    const nextTheme = theme === 'dark' ? 'light' : 'dark';
+    const btn = themeBtnRef.current;
+    const canvas = splashCanvasRef.current;
+
+    if (!btn) {
+      toggleTheme();
+      return;
+    }
+
+    const rect = btn.getBoundingClientRect();
+    const ox = rect.left + rect.width / 2;
+    const oy = rect.top + rect.height / 2;
+
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+
+    const maxRadius =
+      Math.max(
+        Math.hypot(ox, oy),
+        Math.hypot(W - ox, oy),
+        Math.hypot(ox, H - oy),
+        Math.hypot(W - ox, H - oy)
+      ) + 40;
+
+    const doc = document as unknown as {
+      startViewTransition?: (callback: () => void) => {
+        ready: Promise<void>;
+      };
+    };
+
+    if (typeof doc.startViewTransition === 'function') {
+      try {
+        const transition = doc.startViewTransition(() => {
+          toggleTheme();
+        });
+
+        transition.ready
+          .then(() => {
+            document.documentElement.animate(
+              [
+                { clipPath: `circle(0px at ${ox}px ${oy}px)` },
+                { clipPath: `circle(${maxRadius}px at ${ox}px ${oy}px)` },
+              ],
+              {
+                duration: 620,
+                easing: 'cubic-bezier(0.2, 0, 0, 1)',
+                pseudoElement: '::view-transition-new(root)',
+              }
+            );
+          })
+          .catch(() => {
+            toggleTheme();
+          });
+        return;
+      } catch {
+        // Fallback to canvas pulse below if startViewTransition throws
+      }
+    }
+
+    // Fallback: Canvas-based circular pulse animation
+    toggleTheme();
+
+    if (!canvas) return;
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    if (splashRafRef.current) {
+      cancelAnimationFrame(splashRafRef.current);
+    }
+
+    const startTime = performance.now();
+    const duration = 550;
+
+    const animate = (now: number) => {
+      const elapsed = now - startTime;
+      const progress = Math.min(1, elapsed / duration);
+      ctx.clearRect(0, 0, W, H);
+
+      const ease = 1 - Math.pow(1 - progress, 2.5);
+      const currentRadius = maxRadius * ease;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(ox, oy, currentRadius, 0, Math.PI * 2);
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle =
+        nextTheme === 'light'
+          ? `rgba(0, 0, 0, ${0.35 * (1 - progress)})`
+          : `rgba(255, 255, 255, ${0.45 * (1 - progress)})`;
+      ctx.stroke();
+      ctx.restore();
+
+      if (progress < 1) {
+        splashRafRef.current = requestAnimationFrame(animate);
+      } else {
+        ctx.clearRect(0, 0, W, H);
+      }
+    };
+
+    splashRafRef.current = requestAnimationFrame(animate);
+  };
 
   // Close mobile drawer on desktop resize and Escape keypress
   useEffect(() => {
@@ -48,89 +205,78 @@ export default function AdminLayout({
 
   return (
     <RequireRole allowedRoles={['ADMIN']}>
-      <div className="admin-root selection:bg-[var(--fg)] selection:text-[var(--bg)]">
-        {/* Top Navbar */}
-        <header className="admin-topbar">
-          <div className="admin-topbar-inner">
-            <div className="admin-brand-group">
-              <Link
-                href={ROUTES.ADMIN.DASHBOARD}
-                className="admin-brand-btn"
-                aria-label="Admin Dashboard Home"
-              >
-                <LogoMark />
-                <span className="admin-brand-text">Rally</span>
-              </Link>
-              <span className="admin-badge-pill">SUPER ADMIN</span>
-            </div>
-
-            <div className="admin-top-actions">
-              <Link
-                href={ROUTES.ORGANIZER.DASHBOARD}
-                className="admin-portal-link"
-                title="Open Organizer Portal"
-              >
-                <span>ORGANIZER</span>
-                <ArrowUpRight size={13} />
-              </Link>
-
-              <Link
-                href={ROUTES.EXPLORE}
-                className="admin-portal-link"
-                title="Open Attendee Portal"
-              >
-                <span>ATTENDEE</span>
-                <ArrowUpRight size={13} />
-              </Link>
-
-              <button
-                type="button"
-                className="admin-icon-btn theme-toggle"
-                onClick={toggleTheme}
-                aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-                title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              >
-                {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
-              </button>
-
-              <UserMenu align="end" />
-
-              <button
-                type="button"
-                className="admin-mobile-menu-btn"
-                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
-                aria-expanded={mobileMenuOpen}
-              >
-                {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
-              </button>
-            </div>
-          </div>
-        </header>
+      <div className="organizer-root selection:bg-[var(--fg)] selection:text-[var(--bg)]">
+        <button
+          type="button"
+          className="organizer-icon-btn organizer-mobile-menu-btn"
+          onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+          aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
+          aria-expanded={mobileMenuOpen}
+        >
+          {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
+        </button>
 
         {/* Main Shell with Sidebar */}
-        <div className="admin-shell">
+        <div className="organizer-shell">
           {/* Left Sidebar */}
-          <aside className={`admin-sidebar ${mobileMenuOpen ? 'mobile-open' : ''}`}>
+          <aside className={`organizer-sidebar ${mobileMenuOpen ? 'mobile-open' : ''}`}>
+            <div className="organizer-sidebar-brand" aria-label="Rally">
+              <LogoMark />
+              <span className="organizer-brand-text">Rally</span>
+            </div>
+
             <SidebarNav
               items={ADMIN_NAV_ITEMS}
-              variant="admin"
+              variant="organizer"
               onItemClick={() => setMobileMenuOpen(false)}
             />
 
-            <div className="admin-sidebar-footer">
-              <span className="admin-sec-status">
-                <span className="admin-sec-dot" />
-                SYSTEM OPERATIONAL
-              </span>
-              <span className="admin-sec-sub">CHAPA GATEWAY LIVE · BIRR</span>
-            </div>
+            {isAuthenticated && user ? (
+              <div className="mt-auto flex items-start gap-2 border-t border-[var(--line)] pt-4">
+                <div className="flex min-w-0 flex-1 items-center gap-2 text-left" title={user.email ?? displayName}>
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--fg)] font-mono text-[11px] font-bold text-[var(--bg)] select-none">
+                    {initials}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <span className="block truncate font-mono text-xs font-medium text-[var(--fg)]">
+                      {displayName}
+                    </span>
+                    {user.email && (
+                      <span className="block truncate font-mono text-[11px] text-[var(--muted)]">
+                        {user.email}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <button
+                    ref={themeBtnRef}
+                    type="button"
+                    className="organizer-icon-btn theme-toggle shrink-0"
+                    onClick={handleToggleTheme}
+                    aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+                    title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+                  >
+                    {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+                  </button>
+                  <button
+                    type="button"
+                    className="organizer-icon-btn shrink-0"
+                    onClick={handleLogout}
+                    disabled={isLoggingOut}
+                    aria-label="Log out"
+                    title={isLoggingOut ? 'Logging out...' : 'Log out'}
+                  >
+                    <LogOut size={16} />
+                  </button>
+                </div>
+              </div>
+            ) : null}
           </aside>
 
           {/* Content Area */}
-          <main id="main-content" className="admin-main-content">
-            <div className="admin-content-container">
-              <Breadcrumbs className="mb-4" />
+          <main id="main-content" className="organizer-main-content">
+            <div className="organizer-content-container">
               {children}
             </div>
           </main>
@@ -144,8 +290,9 @@ export default function AdminLayout({
             aria-hidden="true"
           />
         )}
+
+        <canvas ref={splashCanvasRef} className="water-splash-canvas" aria-hidden="true" />
       </div>
     </RequireRole>
   );
 }
-

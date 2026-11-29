@@ -219,13 +219,8 @@ export function AttendeeNav(): React.ReactElement {
             {isAuthenticated && user ? (
               <UserMenu align="end" compact />
             ) : (
-              <Link
-                href={ROUTES.LOGIN}
-                className="attendee-avatar-btn"
-                title="Sign In"
-                aria-label="Sign In"
-              >
-                AK
+              <Link href={ROUTES.LOGIN} className="pill" title="Sign in" aria-label="Sign in">
+                Log in
               </Link>
             )}
           </div>

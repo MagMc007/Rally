@@ -1,51 +1,36 @@
 import { describe, it, expect } from 'vitest';
-import { ROUTES } from '@/lib/constants/routes';
-import { getSafeRedirectUrl } from '@/lib/utils/url';
-import type { UserRole } from '@/types/common';
+import { resolvePostLoginRedirect } from '@/lib/utils/authRedirect';
 
 describe('Auth Login Post-Authentication Routing Logic', () => {
-  /**
-   * Resolves the navigation destination following successful sign-in.
-   *
-   * @param {UserRole | undefined} role Authenticated user's platform role
-   * @param {string | null} nextParam Optional query string redirect target
-   * @returns {string} Target route URL
-   */
-  const resolveLoginRedirect = (role?: UserRole, nextParam?: string | null): string => {
-    if (role === 'ORGANIZER') {
-      return ROUTES.ORGANIZER.DASHBOARD;
-    }
-
-    if (!nextParam || nextParam === ROUTES.HOME) {
-      return ROUTES.EXPLORE;
-    }
-
-    return getSafeRedirectUrl(nextParam, ROUTES.EXPLORE);
-  };
-
   it('routes directly to organizer dashboard when user role is ORGANIZER', () => {
-    const destination = resolveLoginRedirect('ORGANIZER');
-    expect(destination).toBe('/organizer/dashboard');
+    expect(resolvePostLoginRedirect('ORGANIZER')).toBe('/organizer/dashboard');
   });
 
   it('routes directly to organizer dashboard for ORGANIZER even if next query param was present', () => {
-    const destination = resolveLoginRedirect('ORGANIZER', '/events');
-    expect(destination).toBe('/organizer/dashboard');
+    expect(resolvePostLoginRedirect('ORGANIZER', '/events')).toBe('/organizer/dashboard');
+  });
+
+  it('routes directly to admin dashboard when user role is ADMIN', () => {
+    expect(resolvePostLoginRedirect('ADMIN')).toBe('/admin/dashboard');
+  });
+
+  it('routes directly to admin dashboard for ADMIN even if next query param was present', () => {
+    expect(resolvePostLoginRedirect('ADMIN', '/events')).toBe('/admin/dashboard');
   });
 
   it('routes standard USER without next param to attendee discover page', () => {
-    const destination = resolveLoginRedirect('USER', null);
-    expect(destination).toBe('/events');
+    expect(resolvePostLoginRedirect('USER', null)).toBe('/events');
   });
 
   it('routes standard USER with next param to requested destination', () => {
-    const destination = resolveLoginRedirect('USER', '/my-tickets');
-    expect(destination).toBe('/my-tickets');
+    expect(resolvePostLoginRedirect('USER', '/my-tickets')).toBe('/my-tickets');
   });
 
   it('routes safely when next param is relative root', () => {
-    const destination = resolveLoginRedirect('USER', '/');
-    expect(destination).toBe('/events');
+    expect(resolvePostLoginRedirect('USER', '/')).toBe('/events');
+  });
+
+  it('rejects an unsafe next parameter for any role without a workspace', () => {
+    expect(resolvePostLoginRedirect(undefined, 'https://evil.example')).toBe('/events');
   });
 });
-

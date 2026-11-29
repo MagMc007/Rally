@@ -245,11 +245,6 @@ export function PublicNavbar(): React.ReactElement {
               <li>
                 <Link href="/#faq">FAQ</Link>
               </li>
-              {!isAuthenticated && (
-                <li>
-                  <Link href={ROUTES.LOGIN}>Log in</Link>
-                </li>
-              )}
             </ul>
             {isAuthenticated && user ? (
               <UserMenu />
