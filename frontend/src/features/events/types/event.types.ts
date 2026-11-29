@@ -138,3 +138,33 @@ export interface UpdateEventRequest {
   startAt?: string;
   endAt?: string;
 }
+
+/**
+ * Query parameters accepted by the administrative moderation listing.
+ */
+export interface ModerationEventQuery {
+  status?: ModerationStatus;
+  page?: number;
+  limit?: number;
+}
+
+/**
+ * Administrative moderation action applied to an event.
+ */
+export type ModerateEventAction = 'APPROVE' | 'REMOVE' | 'FLAG';
+
+/**
+ * Request payload accepted by the event moderation endpoint.
+ */
+export interface ModerateEventRequest {
+  action: ModerateEventAction;
+  reason?: string | null;
+}
+
+/**
+ * Paginated moderation list after the API envelope has been unwrapped.
+ */
+export interface ModerationEventListResponse {
+  items: EventSummary[];
+  meta: PaginationMeta;
+}

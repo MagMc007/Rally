@@ -1,3 +1,4 @@
+import type { PaginationMeta } from '@/types/api';
 import type { UserRole } from '@/types/common';
 
 /**
@@ -45,5 +46,20 @@ export interface ApplyOrganizerRequest {
   phone: string;
   description: string;
   documentUrl: string;
+}
+
+/**
+ * Request payload accepted by the administrative application rejection endpoint.
+ */
+export interface RejectApplicationRequest {
+  rejectionReason: string;
+}
+
+/**
+ * Paginated application list after the API envelope has been unwrapped.
+ */
+export interface OrganizerApplicationListResponse {
+  items: OrganizerApplication[];
+  meta: PaginationMeta;
 }
 
