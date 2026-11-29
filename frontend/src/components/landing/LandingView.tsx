@@ -180,7 +180,7 @@ export function LandingView(): React.ReactElement {
                 <article className="ticket" aria-label="Sample ticket">
                   <div className="ticket-art"><span className="chip">Sample ticket</span></div>
                   <div className="ticket-body">
-                    <h3 className="ticket-title">Addis Jazz Sessions</h3>
+                    <h3 className="ticket-title">Weekly  live  Jazz  Session</h3>
                     <dl className="meta">
                       <div><dt>Date</dt><dd>Sat 21 Nov 2026</dd></div>
                       <div><dt>Doors</dt><dd>6:30 PM</dd></div>
@@ -241,7 +241,7 @@ export function LandingView(): React.ReactElement {
                     </div>
 
                     <div>
-                      <p className="checkout-event-title">2 × General · Addis Jazz Sessions</p>
+                      <p className="checkout-event-title">2 × General · Weekly  live  Jazz  Session</p>
                       <div className="checkout-timer-row">
                         <div className="timer-display-box">
                           <span className="timer-label">Time remaining</span>
@@ -333,7 +333,7 @@ export function LandingView(): React.ReactElement {
               <div className="sticky">
                 <div className="dash" aria-label="Sample organizer dashboard">
                   <div className="dash-head">
-                    <span className="dash-title">Addis Jazz Sessions</span>
+                    <span className="dash-title">Weekly  live  Jazz  Session</span>
                     <span className="chip">Sample data</span>
                   </div>
                   <div className="stats">

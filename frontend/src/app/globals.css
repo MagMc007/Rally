@@ -221,10 +221,9 @@ a {
 
 .pill:hover {
   background: var(--rainbow) !important;
-  background-size: 200% 200% !important;
-  animation: rainbowFlow 3s ease infinite !important;
   color: var(--on-rainbow) !important;
   border-color: transparent !important;
+  transform: translateY(-2px);
   box-shadow: 0 4px 18px rgba(255, 77, 141, 0.35) !important;
 }
 
@@ -256,10 +255,15 @@ a {
 
 .hover\:bg-\[var\(--rainbow\)\]:hover {
   background: var(--rainbow) !important;
-  background-size: 200% 200% !important;
-  animation: rainbowFlow 3s ease infinite !important;
+  color: var(--on-rainbow) !important;
   border-color: transparent !important;
+  transform: translateY(-2px);
   box-shadow: 0 4px 18px rgba(255, 77, 141, 0.35) !important;
+}
+
+.hover\:bg-\[var\(--rainbow\)\]:hover svg {
+  color: var(--on-rainbow) !important;
+  stroke: currentColor;
 }
 
 .hover\:text-\[var\(--on-rainbow\)\]:hover {
@@ -2866,7 +2870,7 @@ footer {
   justify-content: center;
   width: 100%;
   gap: 0.65rem;
-  margin-bottom: 500px;
+  margin-bottom: 50px;
 }
 
 .organizer-sidebar::-webkit-scrollbar {

@@ -22,7 +22,7 @@ const mockOrder: Order = {
     eventId: 'event-uuid-1',
     event: {
       id: 'event-uuid-1',
-      title: 'Addis Jazz Sessions',
+      title: 'Weekly  live  Jazz  Session',
       venue: 'Bole Garden Stage',
       city: 'Addis Ababa',
       location: 'Bole Garden Stage, Addis Ababa',

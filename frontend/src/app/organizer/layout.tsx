@@ -1,11 +1,13 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { RequireRole, useSession } from '@/features/auth';
+import { useRouter } from 'next/navigation';
+import { RequireRole, useSession, useLogoutMutation } from '@/features/auth';
 import { LogoMark } from '@/components/layout/LogoMark';
 import { SidebarNav, ORGANIZER_NAV_ITEMS } from '@/components/navigation';
+import { ROUTES } from '@/lib/constants/routes';
 import { useTheme } from '@/lib/hooks/useTheme';
-import { Sun, Moon, Menu, X } from 'lucide-react';
+import { Sun, Moon, Menu, X, LogOut } from 'lucide-react';
 
 /**
  * Builds the two-letter avatar label shown beside the sidebar user identity.
@@ -40,12 +42,25 @@ export default function OrganizerLayout({
 }: {
   children: React.ReactNode;
 }): React.ReactElement {
+  const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [profileExpanded, setProfileExpanded] = useState(false);
   const { theme, toggleTheme } = useTheme();
   const { user, isAuthenticated } = useSession();
+  const [logout, { isLoading: isLoggingOut }] = useLogoutMutation();
   const displayName = user?.name || (user?.email ? user.email.split('@')[0] : 'User');
   const initials = getSidebarInitials(user?.name ?? null, user?.email ?? null);
+
+  const handleLogout = async () => {
+    try {
+      await logout().unwrap();
+    } catch {
+      // Local cache and session state are purged by the mutation lifecycle
+    } finally {
+      router.push(ROUTES.HOME);
+      router.refresh();
+    }
+  };
 
   const themeBtnRef = useRef<HTMLButtonElement | null>(null);
   const splashCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -218,13 +233,13 @@ export default function OrganizerLayout({
             />
 
             {isAuthenticated && user ? (
-              <div className="mt-auto flex items-start gap-2.5 border-t border-[var(--line)] pt-4">
+              <div className="mt-auto flex items-start gap-2 border-t border-[var(--line)] pt-4">
                 <button
                   type="button"
                   onClick={() => setProfileExpanded((prev) => !prev)}
                   aria-expanded={profileExpanded}
                   aria-label="Toggle full profile details"
-                  className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left"
+                  className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left"
                 >
                   <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--fg)] font-mono text-[11px] font-bold text-[var(--bg)] select-none">
                     {initials}
@@ -248,16 +263,28 @@ export default function OrganizerLayout({
                     )}
                   </div>
                 </button>
-                <button
-                  ref={themeBtnRef}
-                  type="button"
-                  className="organizer-icon-btn theme-toggle shrink-0"
-                  onClick={handleToggleTheme}
-                  aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-                  title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-                >
-                  {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
-                </button>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <button
+                    ref={themeBtnRef}
+                    type="button"
+                    className="organizer-icon-btn theme-toggle shrink-0"
+                    onClick={handleToggleTheme}
+                    aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+                    title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+                  >
+                    {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+                  </button>
+                  <button
+                    type="button"
+                    className="organizer-icon-btn shrink-0"
+                    onClick={handleLogout}
+                    disabled={isLoggingOut}
+                    aria-label="Log out"
+                    title={isLoggingOut ? 'Logging out...' : 'Log out'}
+                  >
+                    <LogOut size={16} />
+                  </button>
+                </div>
               </div>
             ) : null}
           </aside>

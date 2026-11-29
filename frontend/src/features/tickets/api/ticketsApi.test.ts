@@ -13,7 +13,7 @@ const mockTicket: Ticket = {
   createdAt: '2026-11-02T10:00:00.000Z',
   event: {
     id: 'event-uuid-1',
-    title: 'Addis Jazz Sessions',
+    title: 'Weekly  live  Jazz  Session',
     venue: 'Bole Garden Stage',
     city: 'Addis Ababa',
     location: 'Bole Garden Stage, Addis Ababa',

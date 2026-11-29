@@ -9,19 +9,19 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          'bg-[var(--fg)] text-[var(--bg)] hover:opacity-90 shadow-sm active:scale-[0.98]',
+          'bg-[var(--fg)] text-[var(--bg)] hover:bg-[var(--rainbow)] hover:text-[var(--on-rainbow)] hover:border-transparent shadow-sm active:scale-[0.98]',
         secondary:
-          'bg-[var(--surface)] text-[var(--fg)] border border-[var(--line)] hover:bg-[var(--line)]',
+          'bg-[var(--surface)] text-[var(--fg)] border border-[var(--line)] hover:bg-[var(--rainbow)] hover:text-[var(--on-rainbow)] hover:border-transparent',
         outline:
-          'border border-[var(--line)] bg-transparent text-[var(--fg)] hover:border-[var(--fg)] hover:bg-[var(--surface)]',
+          'border border-[var(--line)] bg-transparent text-[var(--fg)] hover:bg-[var(--rainbow)] hover:text-[var(--on-rainbow)] hover:border-transparent',
         ghost:
-          'text-[var(--muted)] hover:text-[var(--fg)] hover:bg-[var(--surface)]',
+          'text-[var(--muted)] hover:bg-[var(--rainbow)] hover:text-[var(--on-rainbow)]',
         destructive:
           'bg-rose-600 text-white hover:bg-rose-700 shadow-sm',
         pill:
           'pill',
         rainbow:
-          'bg-[var(--rainbow)] text-[var(--on-rainbow)] hover:opacity-95 shadow-md active:scale-[0.98]',
+          'bg-[var(--rainbow)] text-[var(--on-rainbow)] hover:bg-[var(--rainbow)] hover:text-[var(--on-rainbow)] shadow-md active:scale-[0.98]',
       },
       size: {
         default: 'h-10 px-4 py-2.5',

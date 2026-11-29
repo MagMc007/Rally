@@ -24,7 +24,7 @@ function makeTicket(
 
 const futureEvent = {
   id: EVENT_A_ID,
-  title: 'Addis Jazz Sessions',
+  title: 'Weekly  live  Jazz  Session',
   venue: 'Bole Garden Stage',
   city: 'Addis Ababa',
   location: 'Bole Garden Stage, Addis Ababa',
@@ -122,7 +122,7 @@ describe('groupTickets', () => {
 
     expect(result.upcoming).toHaveLength(1);
     expect(result.upcoming[0].eventId).toBe(EVENT_A_ID);
-    expect(result.upcoming[0].title).toBe('Addis Jazz Sessions');
+    expect(result.upcoming[0].title).toBe('Weekly  live  Jazz  Session');
     expect(result.upcoming[0].tickets.map((ticket) => ticket.ticketCode)).toEqual([
       'RLY-AAAA',
       'RLY-ZZZZ',
