@@ -1,28 +1,20 @@
-import React from 'react';
-import { PageHeader } from '@/components/layout/PageHeader';
+import React, { Suspense } from 'react';
+import { LoadingState } from '@/components/shared/LoadingState';
+import { AdminDashboardView } from '@/features/admin/components/AdminDashboardView';
 
 export const metadata = {
   title: 'Admin Overview | Rally',
 };
 
 /**
- * Super administrator dashboard overview placeholder page.
+ * Platform overview route shell.
  *
- * @returns {React.ReactElement} Overview view
+ * @returns {React.ReactElement} Admin dashboard page
  */
 export default function AdminDashboardPage(): React.ReactElement {
   return (
-    <div>
-      <PageHeader
-        title="Platform Overview"
-        kicker="Executive Console"
-        description="Monitor system health, platform settlements, user registrations, and event moderation."
-        variant="admin"
-      />
-      <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-8 text-center text-[var(--muted)] font-mono text-sm">
-        Platform performance indicators and management queues will appear here.
-      </div>
-    </div>
+    <Suspense fallback={<LoadingState message="Loading platform overview..." />}>
+      <AdminDashboardView />
+    </Suspense>
   );
 }
-

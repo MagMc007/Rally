@@ -33,3 +33,34 @@ export interface PublicUserProfile {
   createdAt: string;
 }
 
+/**
+ * Administrative user row returned by the paginated user directory.
+ * Contact details are deliberately absent from this projection.
+ */
+export interface AdminUserListItem {
+  id: string;
+  name: string;
+  username: string | null;
+  role: UserRole;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+/**
+ * Request payload accepted by the administrative role change endpoint.
+ */
+export interface UpdateRoleRequest {
+  role: UserRole;
+}
+
+/**
+ * Projection returned after a successful administrative role change.
+ */
+export interface UserRoleChangeResult {
+  id: string;
+  name: string;
+  username: string | null;
+  role: UserRole;
+  updatedAt: string;
+}
+

@@ -102,4 +102,72 @@ describe('organizerApi', () => {
     expect(result.data).toEqual(mockApp);
     expect(result.isSuccess).toBe(true);
   });
+
+  it('lists applications with a status filter and unwraps pagination', async () => {
+    let capturedUrl = '';
+    global.fetch = vi.fn().mockImplementation((input) => {
+      capturedUrl = input instanceof Request ? input.url : String(input);
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            success: true,
+            data: [
+              {
+                id: 'application-uuid-1',
+                userId: 'user-uuid-1',
+                applicantEmail: 'jane@example.com',
+                businessName: 'Jane Events',
+                status: 'PENDING',
+                submittedAt: '2026-11-01T00:00:00Z',
+                createdAt: '2026-11-01T00:00:00Z',
+                updatedAt: '2026-11-01T00:00:00Z',
+              },
+            ],
+            meta: { page: 1, limit: 20, total: 1, totalPages: 1, hasNext: false, hasPrev: false },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
+    });
+
+    const store = makeStore();
+    const result = await store.dispatch(
+      organizerApi.endpoints.listApplications.initiate({ status: 'PENDING' })
+    );
+
+    expect(capturedUrl).toContain('status=PENDING');
+    expect(result.data?.items).toHaveLength(1);
+    expect(result.data?.meta.total).toBe(1);
+  });
+
+  it('sends the rejection reason to the reject endpoint', async () => {
+    let capturedUrl = '';
+    let capturedBody = '';
+    let capturedMethod = '';
+    global.fetch = vi.fn().mockImplementation(async (input, init) => {
+      capturedUrl = input instanceof Request ? input.url : String(input);
+      capturedMethod = input instanceof Request ? input.method : init?.method || 'GET';
+      capturedBody = input instanceof Request ? await input.text() : String(init?.body || '');
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({ success: true, data: { id: 'application-uuid-1', status: 'REJECTED' } }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
+    });
+
+    const store = makeStore();
+    await store.dispatch(
+      organizerApi.endpoints.rejectApplication.initiate({
+        id: 'application-uuid-1',
+        rejectionReason: 'Documents could not be verified',
+      })
+    );
+
+    expect(capturedUrl).toContain('/api/organizers/applications/application-uuid-1/reject');
+    expect(capturedMethod).toBe('PATCH');
+    expect(JSON.parse(capturedBody)).toEqual({
+      rejectionReason: 'Documents could not be verified',
+    });
+  });
 });

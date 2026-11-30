@@ -243,4 +243,60 @@ describe('eventsApi', () => {
     expect(capturedUrl).toContain('/api/events/event-uuid-1/publish');
     expect(capturedMethod).toBe('POST');
   });
+
+  it('lists moderation events with a status filter and unwraps pagination', async () => {
+    let capturedUrl = '';
+    global.fetch = vi.fn().mockImplementation((input) => {
+      capturedUrl = input instanceof Request ? input.url : String(input);
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            success: true,
+            data: [{ id: 'event-uuid-1', title: 'Community Meetup', moderationStatus: 'APPROVED' }],
+            meta: { page: 1, limit: 20, total: 1, totalPages: 1, hasNext: false, hasPrev: false },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
+    });
+
+    const store = makeStore();
+    const result = await store.dispatch(
+      eventsApi.endpoints.listModerationEvents.initiate({ status: 'APPROVED' })
+    );
+
+    expect(capturedUrl).toContain('/api/events/moderation');
+    expect(capturedUrl).toContain('status=APPROVED');
+    expect(result.data?.items).toHaveLength(1);
+    expect(result.data?.meta.total).toBe(1);
+  });
+
+  it('posts a moderation action with its reason', async () => {
+    let capturedUrl = '';
+    let capturedBody = '';
+    global.fetch = vi.fn().mockImplementation(async (input, init) => {
+      capturedUrl = input instanceof Request ? input.url : String(input);
+      capturedBody = input instanceof Request ? await input.text() : String(init?.body || '');
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({ success: true, data: { id: 'event-uuid-1', moderationStatus: 'REMOVED' } }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
+    });
+
+    const store = makeStore();
+    await store.dispatch(
+      eventsApi.endpoints.moderateEvent.initiate({
+        id: 'event-uuid-1',
+        data: { action: 'REMOVE', reason: 'Misleading listing content' },
+      })
+    );
+
+    expect(capturedUrl).toContain('/api/events/event-uuid-1/moderate');
+    expect(JSON.parse(capturedBody)).toEqual({
+      action: 'REMOVE',
+      reason: 'Misleading listing content',
+    });
+  });
 });

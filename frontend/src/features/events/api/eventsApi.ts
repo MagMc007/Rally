@@ -4,6 +4,9 @@ import type {
   EventDetail,
   EventListQuery,
   EventListResponse,
+  ModerateEventRequest,
+  ModerationEventListResponse,
+  ModerationEventQuery,
   UpdateEventRequest,
 } from '../types/event.types';
 
@@ -125,6 +128,49 @@ export const eventsApi = baseApi.injectEndpoints({
         { type: 'MyEvents' as const, id: 'LIST' },
       ],
     }),
+
+    /**
+     * Retrieves the administrative moderation queue or approved event listing.
+     *
+     * @param {ModerationEventQuery} [params] Moderation status and pagination filters
+     * @returns {Promise<ModerationEventListResponse>} Paginated moderation rows
+     */
+    listModerationEvents: builder.query<
+      ModerationEventListResponse,
+      ModerationEventQuery | void
+    >({
+      query: (params) => ({
+        url: '/api/events/moderation',
+        method: 'GET',
+        params: params || {},
+      }),
+      providesTags: (result) => [
+        { type: 'Moderation' as const, id: 'LIST' },
+        ...(result?.items.map((event) => ({ type: 'Event' as const, id: event.id })) ?? []),
+      ],
+    }),
+
+    /**
+     * Applies an administrative moderation action to an event.
+     *
+     * @param {{ id: string; data: ModerateEventRequest }} params Event and moderation payload
+     * @returns {Promise<EventDetail>} Updated event record
+     */
+    moderateEvent: builder.mutation<
+      EventDetail,
+      { id: string; data: ModerateEventRequest }
+    >({
+      query: ({ id, data }) => ({
+        url: `/api/events/${id}/moderate`,
+        method: 'POST',
+        body: data,
+      }),
+      invalidatesTags: (_result, _error, { id }) => [
+        { type: 'Moderation' as const, id: 'LIST' },
+        { type: 'Event' as const, id },
+        { type: 'EventList' as const, id: 'LIST' },
+      ],
+    }),
   }),
   overrideExisting: false,
 });
@@ -138,4 +184,7 @@ export const {
   useUpdateEventMutation,
   useDeleteEventMutation,
   usePublishEventMutation,
+  useListModerationEventsQuery,
+  useLazyListModerationEventsQuery,
+  useModerateEventMutation,
 } = eventsApi;

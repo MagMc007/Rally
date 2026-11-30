@@ -171,4 +171,75 @@ describe('usersApi', () => {
     expect(capturedUrl).toContain('/api/users/organizer-uuid-99');
     expect(result.data).toEqual(mockPublicProfile);
   });
+
+  it('lists users with filters and unwraps the pagination envelope', async () => {
+    let capturedUrl = '';
+    global.fetch = vi.fn().mockImplementation((input) => {
+      capturedUrl = input instanceof Request ? input.url : String(input);
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            success: true,
+            data: [
+              {
+                id: 'user-uuid-2',
+                name: 'Jane Doe',
+                username: 'jane',
+                role: 'ORGANIZER',
+                createdAt: '2026-11-01T00:00:00Z',
+              },
+            ],
+            meta: { page: 2, limit: 10, total: 1, totalPages: 1, hasNext: false, hasPrev: true },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
+    });
+
+    const store = makeStore();
+    const result = await store.dispatch(
+      usersApi.endpoints.adminListUsers.initiate({
+        role: 'ORGANIZER',
+        search: 'jane',
+        page: 2,
+        limit: 10,
+      })
+    );
+
+    expect(capturedUrl).toContain('role=ORGANIZER');
+    expect(capturedUrl).toContain('search=jane');
+    expect(result.data?.items).toHaveLength(1);
+    expect(result.data?.meta.total).toBe(1);
+  });
+
+  it('sends a role change payload and reports last-admin conflicts', async () => {
+    let capturedMethod = '';
+    let capturedBody = '';
+    global.fetch = vi.fn().mockImplementation(async (input, init) => {
+      capturedMethod = input instanceof Request ? input.method : init?.method || 'GET';
+      capturedBody = input instanceof Request ? await input.text() : String(init?.body || '');
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            success: false,
+            error: { code: 'CONFLICT', message: 'Cannot demote the last remaining administrator' },
+          }),
+          { status: 409, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
+    });
+
+    const store = makeStore();
+    const result = await store.dispatch(
+      usersApi.endpoints.changeUserRole.initiate({ id: 'user-uuid-2', role: 'USER' })
+    );
+
+    expect(capturedMethod).toBe('PATCH');
+    expect(JSON.parse(capturedBody)).toEqual({ role: 'USER' });
+    expect(result.error).toMatchObject({
+      status: 409,
+      code: 'CONFLICT',
+      message: 'Cannot demote the last remaining administrator',
+    });
+  });
 });
