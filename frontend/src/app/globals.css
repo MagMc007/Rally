@@ -317,6 +317,7 @@ a {
   font-stretch: 112%;
   font-size: 1.4rem;
   letter-spacing: -0.02em;
+  text-transform: uppercase;
   text-decoration: none;
   color: var(--fg);
 }
@@ -615,112 +616,208 @@ a {
   z-index: 2;
 }
 
-/* ---------- Hero Section (Exact Draft Styling) ---------- */
+/* ---------- Hero Section (Event spheres) ---------- */
 .landing-hero-wrap {
   position: relative;
   width: 100%;
-  min-height: clamp(540px, 85vh, 880px);
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  padding-top: clamp(5rem, 10vw, 8rem);
-  padding-bottom: clamp(3.5rem, 7vw, 6rem);
-  background-image:
-    linear-gradient(to bottom, rgba(10, 10, 15, 0.25) 0%, rgba(10, 10, 15, 0.02) 20%, rgba(10, 10, 15, 0.1) 65%, var(--bg) 95%, var(--bg) 100%),
-    url('/assets/aistudio/landing.jpg');
-  background-size: cover;
-  background-position: center 40%;
-  background-repeat: no-repeat;
-}
-
-[data-theme="light"] .landing-hero-wrap {
-  background-image:
-    linear-gradient(to bottom, rgba(248, 248, 246, 0.25) 0%, rgba(248, 248, 246, 0.04) 20%, rgba(248, 248, 246, 0.18) 65%, var(--bg) 95%, var(--bg) 100%),
-    url('/assets/aistudio/landing.jpg');
-  background-size: cover;
-  background-position: center 40%;
-  background-repeat: no-repeat;
+  min-height: clamp(700px, 94vh, 960px);
+  overflow: hidden;
+  isolation: isolate;
+  padding-top: clamp(6.25rem, 12vh, 9rem);
+  background:
+    radial-gradient(
+      ellipse 46% 34% at 50% 64%,
+      color-mix(in srgb, var(--fg) 7%, transparent),
+      transparent 72%
+    ),
+    var(--bg);
 }
 
 .hero {
-  padding-top: clamp(1rem, 3vw, 2.5rem);
-}
-
-.stage {
   position: relative;
-  display: grid;
-  place-items: center;
-  overflow-x: clip;
-  margin-top: clamp(0rem, 2vw, 1rem);
-}
-
-.stage-hero {
-  min-height: clamp(120px, 20vw, 240px);
-  display: grid;
-  place-items: center;
-  margin-top: clamp(1rem, 3vw, 2rem);
-}
-
-.wordmark {
-  grid-area: 1 / 1;
-  position: relative;
-  margin: 0;
-  font-family: var(--font-display);
-  font-weight: 900;
-  font-stretch: 125%;
-  font-size: clamp(3.2rem, 18vw, 16rem);
-  line-height: 0.8;
-  letter-spacing: -0.04em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.wordmark-hero-white {
-  color: #ffffff;
-  user-select: none;
-}
-
-[data-theme="light"] .wordmark-hero-white {
-  color: #0c0a14;
-}
-
-.hero-tagline-wrap {
-  text-align: center;
-  margin-top: clamp(1.5rem, 3.5vw, 2.75rem);
-  padding-inline: 1rem;
-}
-
-.hero-tagline {
-  margin: 0;
-  font-family: var(--font-display);
-  font-weight: 850;
-  font-stretch: 115%;
-  font-size: clamp(1.2rem, 3vw, 2.1rem);
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-  text-transform: uppercase;
-  color: #ffffff;
-}
-
-[data-theme="light"] .hero-tagline {
-  color: #0c0a14;
-}
-
-.hero-foot {
+  z-index: 1;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.75rem 2rem;
-  padding-block: 1.75rem 0;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  pointer-events: none;
 }
 
-.hero-foot .facts {
-  color: rgba(243, 243, 239, 0.9);
+.hero-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.35rem;
+  color: var(--fg);
+  font-family: var(--font-display);
+  font-size: clamp(6rem, 12vw, 11rem);
+  font-weight: 850;
+  font-stretch: 110%;
+  line-height: 0.9;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
 }
 
-[data-theme="light"] .hero-foot .facts {
-  color: #0c0a14;
+.hero-brand .mark {
+  width: clamp(80px, 10vw, 140px);
+  height: clamp(80px, 10vw, 140px);
+}
+
+.hero-headline {
+  width: 100%;
+  margin: clamp(0.75rem, 1.8vh, 1.25rem) auto 0;
+  color: var(--muted);
+  font-family: var(--font-display);
+  font-size: clamp(1.1rem, 1.8vw, 1.6rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.hero-orbs {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: min(100%, 1600px);
+  margin-inline: auto;
+  transform: translateY(8%);
+  pointer-events: none;
+}
+
+/* ---- Sphere base: edgeless glossy 3D glass orbs ---- */
+.orb {
+  position: absolute;
+  display: block;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background-color: #0b0b12;
+  background-size: cover;
+  background-position: center;
+  box-shadow:
+    inset 18px 22px 46px rgba(255, 255, 255, 0.2),
+    inset -22px -28px 54px rgba(0, 0, 0, 0.78),
+    0 18px 46px rgba(0, 0, 0, 0.85);
+}
+
+.orb::before,
+.orb::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+/* Soft curved glass specular highlight */
+.orb::before {
+  background:
+    radial-gradient(
+      ellipse 48% 26% at 32% 16%,
+      rgba(255, 255, 255, 0.72) 0%,
+      rgba(255, 255, 255, 0.24) 45%,
+      transparent 76%
+    ),
+    radial-gradient(
+      circle at 72% 82%,
+      rgba(255, 255, 255, 0.14) 0%,
+      transparent 40%
+    );
+  mix-blend-mode: screen;
+}
+
+/* Smooth perimeter vignette so edges melt without a hard border */
+.orb::after {
+  background: radial-gradient(
+    circle at 50% 50%,
+    transparent 56%,
+    rgba(0, 0, 0, 0.45) 84%,
+    rgba(0, 0, 0, 0.88) 100%
+  );
+  box-shadow: inset 0 -22px 42px rgba(0, 0, 0, 0.55);
+}
+
+/* ---- Image order: rotated so no sphere repeats its previous image ----
+   theater slot = dancers    concert slot = market
+   speaker slot = gallery    stadium slot = dj
+   dancers slot = theater    market slot   = concert
+   gallery slot = speaker    dj slot       = stadium
+   Each sphere keeps a small gap from its neighbours - no overlaps.
+ */
+
+/* ---- Marble-pile sphere cluster (images 1-8): lower row + upper marbles resting on top ---- */
+
+/* 1: far-left base marble */
+.orb-1 {
+  z-index: 1;
+  left: -2%;
+  bottom: -4%;
+  width: 15%;
+  background-image: url('/assets/events/1.jpg');
+}
+
+/* 2: large left base marble */
+.orb-2 {
+  z-index: 2;
+  left: 11.5%;
+  bottom: -2%;
+  width: 24%;
+  background-image: url('/assets/events/2.jpg');
+}
+
+/* 6: large center base marble */
+.orb-6 {
+  z-index: 2;
+  left: 34%;
+  bottom: -22%;
+  width: 32%;
+  background-image: url('/assets/events/6.jpg');
+}
+
+/* 7: right base marble */
+.orb-7 {
+  z-index: 2;
+  left: 64.5%;
+  bottom: -3%;
+  width: 22%;
+  background-image: url('/assets/events/7.jpg');
+}
+
+/* 8: far-right base marble */
+.orb-8 {
+  z-index: 1;
+  right: -2%;
+  bottom: -4%;
+  width: 14.5%;
+  background-image: url('/assets/events/8.jpg');
+}
+
+/* 3: upper marble resting in the saddle between orb-2 and orb-6 */
+.orb-3 {
+  z-index: 4;
+  left: 31%;
+  bottom: 33%;
+  width: 16%;
+  background-image: url('/assets/events/3.jpg');
+}
+
+/* 4: upper marble resting in the saddle between orb-6 and orb-7 */
+.orb-4 {
+  z-index: 4;
+  left: 48%;
+  bottom: 31%;
+  width: 15%;
+  background-image: url('/assets/events/4.jpg');
+}
+
+/* 5: smaller upper-right marble resting above orb-7 */
+.orb-5 {
+  z-index: 4;
+  left: 63.5%;
+  bottom: 36%;
+  width: 11%;
+  background-image: url('/assets/events/5.jpg');
 }
 
 .facts {
@@ -751,6 +848,189 @@ a {
 
 [data-theme="light"] .facts li::before {
   background: #0c0a14;
+}
+
+@media (max-width: 1100px) {
+  .landing-hero-wrap {
+    min-height: clamp(640px, 86vh, 820px);
+  }
+
+  .orb-1 {
+    left: -4%;
+    bottom: -4%;
+    width: 16%;
+  }
+
+  .orb-2 {
+    left: 10%;
+    bottom: -2%;
+    width: 26%;
+  }
+
+  .orb-6 {
+    left: 33%;
+    bottom: -20%;
+    width: 35%;
+  }
+
+  .orb-7 {
+    left: 65%;
+    bottom: -3%;
+    width: 24%;
+  }
+
+  .orb-8 {
+    right: -4%;
+    bottom: -4%;
+    width: 15.5%;
+  }
+
+  .orb-3 {
+    left: 30%;
+    bottom: 29%;
+    width: 17.5%;
+  }
+
+  .orb-4 {
+    left: 48%;
+    bottom: 27%;
+    width: 16.5%;
+  }
+
+  .orb-5 {
+    left: 65%;
+    bottom: 32%;
+    width: 12%;
+  }
+}
+
+@media (max-width: 760px) {
+  .landing-hero-wrap {
+    min-height: 640px;
+    padding-top: 8.5rem;
+  }
+
+  .hero-brand {
+    font-size: clamp(4.75rem, 20vw, 7rem);
+    gap: 1rem;
+  }
+
+  .hero-brand .mark {
+    width: 74px;
+    height: 74px;
+  }
+
+  .hero-headline {
+    font-size: clamp(0.95rem, 3.6vw, 1.25rem);
+    line-height: 1.15;
+  }
+
+  .hero-orbs {
+    transform: translateY(6%);
+  }
+
+  .orb-1,
+  .orb-8 {
+    display: none;
+  }
+
+  .orb-2 {
+    left: -3%;
+    bottom: -4%;
+    width: 38%;
+  }
+
+  .orb-6 {
+    left: 30%;
+    bottom: -10%;
+    width: 42%;
+    z-index: 3;
+  }
+
+  .orb-7 {
+    left: auto;
+    right: -3%;
+    bottom: -4%;
+    width: 38%;
+  }
+
+  .orb-3 {
+    left: 15%;
+    bottom: 20%;
+    width: 28%;
+  }
+
+  .orb-4 {
+    left: 44%;
+    bottom: 21%;
+    width: 27%;
+  }
+
+  .orb-5 {
+    left: auto;
+    right: 4%;
+    bottom: 18%;
+    width: 22%;
+  }
+}
+
+@media (max-width: 480px) {
+  .landing-hero-wrap {
+    min-height: 590px;
+    padding-top: 7.75rem;
+  }
+
+  .hero-brand {
+    font-size: clamp(4.25rem, 21vw, 5.75rem);
+    gap: 0.85rem;
+  }
+
+  .hero-brand .mark {
+    width: 66px;
+    height: 66px;
+  }
+
+  .hero-headline {
+    font-size: clamp(0.9rem, 3.5vw, 1.15rem);
+  }
+
+  .orb-2 {
+    left: -4%;
+    bottom: -3%;
+    width: 39%;
+  }
+
+  .orb-6 {
+    left: 29%;
+    bottom: -9%;
+    width: 43%;
+  }
+
+  .orb-7 {
+    left: auto;
+    right: -4%;
+    bottom: -3%;
+    width: 39%;
+  }
+
+  .orb-3 {
+    left: 14%;
+    bottom: 19%;
+    width: 29%;
+  }
+
+  .orb-4 {
+    left: 44%;
+    bottom: 20%;
+    width: 28%;
+  }
+
+  .orb-5 {
+    left: auto;
+    right: 3%;
+    bottom: 17%;
+    width: 22%;
+  }
 }
 
 /* ---------- Attendees & Next Sections ---------- */
@@ -2570,6 +2850,7 @@ footer {
 
 .attendee-brand-btn .brand-title {
   color: var(--fg);
+  text-transform: uppercase;
 }
 
 /* Center Pill Nav */
@@ -2747,6 +3028,7 @@ footer {
   font-size: 1.25rem;
   font-weight: 800;
   letter-spacing: -0.02em;
+  text-transform: uppercase;
   color: var(--fg);
 }
 

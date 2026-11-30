@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ROUTES } from '@/lib/constants/routes';
+import { LogoMark } from '@/components/layout/LogoMark';
 
 /**
  * Deterministic pseudo-random number generator for procedural QR matrix generation.
@@ -111,24 +112,24 @@ export function LandingView(): React.ReactElement {
     <>
       {/* HERO SECTION */}
       <div className="landing-hero-wrap">
+        <div className="hero-orbs" aria-hidden="true">
+          <span className="orb orb-1" />
+          <span className="orb orb-2" />
+          <span className="orb orb-3" />
+          <span className="orb orb-4" />
+          <span className="orb orb-5" />
+          <span className="orb orb-6" />
+          <span className="orb orb-7" />
+          <span className="orb orb-8" />
+        </div>
+
         <section className="wrap hero" aria-labelledby="rally-title">
-          <div className="stage stage-hero">
-            <h1 className="wordmark wordmark-hero-white" id="rally-title">
-              Rally
-            </h1>
-          </div>
+          <h1 className="hero-brand" id="rally-title">
+            <LogoMark />
+            <span>Rally</span>
+          </h1>
 
-          <div className="hero-tagline-wrap">
-            <p className="hero-tagline">Where events come together</p>
-          </div>
-
-          <div className="hero-foot">
-            <ul className="facts">
-              <li>Pay with Chapa</li>
-              <li>QR tickets</li>
-              <li>Prices in birr</li>
-            </ul>
-          </div>
+          <p className="hero-headline">Find Your Crowd.</p>
         </section>
       </div>
 
