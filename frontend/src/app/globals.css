@@ -751,8 +751,8 @@ a {
 /* 1: far-left base marble */
 .orb-1 {
   z-index: 1;
-  left: -2%;
-  bottom: -4%;
+  left: -2.5%;
+  bottom: 5%;
   width: 15%;
   background-image: url('/assets/events/1.jpg');
 }
@@ -760,8 +760,8 @@ a {
 /* 2: large left base marble */
 .orb-2 {
   z-index: 2;
-  left: 11.5%;
-  bottom: -2%;
+  left: 10%;
+  bottom: -1%;
   width: 24%;
   background-image: url('/assets/events/2.jpg');
 }
@@ -769,43 +769,43 @@ a {
 /* 6: large center base marble */
 .orb-6 {
   z-index: 2;
-  left: 34%;
-  bottom: -22%;
+  left: 32%;
+  bottom: -10%;
   width: 32%;
   background-image: url('/assets/events/6.jpg');
 }
 
 /* 7: right base marble */
 .orb-7 {
-  z-index: 2;
-  left: 64.5%;
-  bottom: -3%;
+  z-index: 1;
+  left: 63%;
+  bottom: -1%;
   width: 22%;
   background-image: url('/assets/events/7.jpg');
 }
 
 /* 8: far-right base marble */
 .orb-8 {
-  z-index: 1;
-  right: -2%;
-  bottom: -4%;
-  width: 14.5%;
+  z-index: 2;
+  right: 1%;
+  bottom: 3%;
+  width: 14.4%;
   background-image: url('/assets/events/8.jpg');
 }
 
 /* 3: upper marble resting in the saddle between orb-2 and orb-6 */
 .orb-3 {
-  z-index: 4;
-  left: 31%;
-  bottom: 33%;
-  width: 16%;
+  z-index: 2;
+  left: 26%;
+  bottom: 36%;
+  width: 13%;
   background-image: url('/assets/events/3.jpg');
 }
 
 /* 4: upper marble resting in the saddle between orb-6 and orb-7 */
 .orb-4 {
-  z-index: 4;
-  left: 48%;
+  z-index: 2;
+  left: 60%;
   bottom: 31%;
   width: 15%;
   background-image: url('/assets/events/4.jpg');
@@ -813,10 +813,10 @@ a {
 
 /* 5: smaller upper-right marble resting above orb-7 */
 .orb-5 {
-  z-index: 4;
-  left: 63.5%;
-  bottom: 36%;
-  width: 11%;
+  z-index: 2;
+  right: 7%;
+  bottom: 25%;
+  width: 12%;
   background-image: url('/assets/events/5.jpg');
 }
 
@@ -1156,12 +1156,12 @@ a {
 .ticket-art {
   position: relative;
   height: 150px;
-  background:
-    radial-gradient(circle at 12% 95%, #1d3bff 0, transparent 52%),
-    radial-gradient(circle at 48% 35%, #e61a9b 0, transparent 50%),
-    radial-gradient(circle at 80% 90%, #ff4a3d 0, transparent 42%),
-    radial-gradient(circle at 92% 10%, #ff9a1f 0, transparent 45%),
-    #0c0616;
+  background-color: #0c0616;
+  background-image:
+    linear-gradient(180deg, rgba(12, 6, 22, 0.25) 0%, rgba(12, 6, 22, 0.55) 100%),
+    url('https://images.unsplash.com/photo-1503853585905-d53f628e46ac?auto=format&fit=crop&w=1200&q=80');
+  background-size: cover;
+  background-position: center;
 }
 
 .chip {

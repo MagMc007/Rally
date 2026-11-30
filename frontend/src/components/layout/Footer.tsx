@@ -49,7 +49,7 @@ export function Footer(): React.ReactElement {
         </Link>
         <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-6 text-xs font-mono text-[var(--muted)]">
           <span>© 2026 Rally. All rights reserved.</span>
-          <span className="hidden sm:inline">·</span>
+          <span> <a href="https://merga.me" target='_blank'>Made by Merga</a></span>
           <span>Chapa Verified Payment Gateway</span>
         </div>
       </div>
