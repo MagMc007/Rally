@@ -11,6 +11,16 @@ export const metadata: Metadata = {
   title: 'Discover Events in Ethiopia — Rally',
   description:
     'Browse live sessions, tech summits, concerts, and cultural nights across Addis Ababa. Pay securely with Chapa in Ethiopian Birr.',
+  alternates: {
+    canonical: '/events',
+  },
+  openGraph: {
+    title: 'Discover Events in Ethiopia — Rally',
+    description:
+      'Browse live sessions, tech summits, concerts, and cultural nights across Addis Ababa.',
+    url: '/events',
+    type: 'website',
+  },
 };
 
 export interface EventsPageProps {

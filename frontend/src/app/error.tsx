@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { AlertTriangle, RefreshCw, Home } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ROUTES } from '@/lib/constants/routes';
+import { reportClientError } from '@/lib/monitoring/errorReporter';
 
 export interface ErrorProps {
   error: Error & { digest?: string };
@@ -20,8 +21,10 @@ export interface ErrorProps {
  */
 export default function GlobalError({ error, reset }: ErrorProps): React.ReactElement {
   useEffect(() => {
-    // Log unexpected runtime errors for client-side monitoring
-    console.error('Unhandled application error:', error);
+    reportClientError(error, {
+      source: 'route-error',
+      digest: error.digest,
+    });
   }, [error]);
 
   return (

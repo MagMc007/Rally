@@ -29,6 +29,31 @@ export function parseApiError(
 
   if (typeof error === 'object' && error !== null) {
     const err = error as Record<string, unknown>;
+
+    if (err.status === 'FETCH_ERROR') {
+      return {
+        status: 0,
+        code: 'NETWORK_ERROR',
+        message: 'Network error. Please check your connection and try again.',
+      };
+    }
+
+    if (err.status === 'TIMEOUT_ERROR') {
+      return {
+        status: 408,
+        code: 'TIMEOUT_ERROR',
+        message: 'The request timed out. Please try again.',
+      };
+    }
+
+    if (err.status === 'PARSING_ERROR') {
+      return {
+        status: typeof err.originalStatus === 'number' ? err.originalStatus : 500,
+        code: 'PARSING_ERROR',
+        message: 'Received an unexpected response from the server.',
+      };
+    }
+
     const status = typeof err.status === 'number' ? err.status : 500;
     const data = err.data as ApiErrorPayload | Record<string, unknown> | undefined;
 

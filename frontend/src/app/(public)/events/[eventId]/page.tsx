@@ -32,15 +32,28 @@ export async function generateMetadata({
       };
     }
 
+    const description =
+      event.description?.slice(0, 160) ||
+      `Get tickets for ${event.title} in ${event.city || 'Addis Ababa'}. Verified digital ticketing on Rally.`;
+
     return {
       title: `${event.title} — Rally Ethiopia`,
-      description:
-        event.description?.slice(0, 160) ||
-        `Get tickets for ${event.title} in ${event.city || 'Addis Ababa'}. Verified digital ticketing on Rally.`,
+      description,
+      alternates: {
+        canonical: `/events/${event.id}`,
+      },
       openGraph: {
         title: event.title,
-        description: event.description || `Event details for ${event.title}`,
-        images: event.bannerUrl ? [{ url: event.bannerUrl }] : [],
+        description,
+        url: `/events/${event.id}`,
+        type: 'website',
+        images: event.bannerUrl ? [{ url: event.bannerUrl, alt: event.title }] : [],
+      },
+      twitter: {
+        card: event.bannerUrl ? 'summary_large_image' : 'summary',
+        title: event.title,
+        description,
+        images: event.bannerUrl ? [event.bannerUrl] : [],
       },
     };
   } catch {

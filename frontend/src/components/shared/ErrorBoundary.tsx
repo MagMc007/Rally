@@ -3,6 +3,7 @@
 import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { AlertOctagon, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { reportClientError } from '@/lib/monitoring/errorReporter';
 
 interface Props {
   children: ReactNode;
@@ -25,7 +26,10 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    console.error('Unhandled UI Error caught by ErrorBoundary:', error, errorInfo);
+    reportClientError(error, {
+      source: 'error-boundary',
+      componentStack: errorInfo.componentStack ?? undefined,
+    });
   }
 
   private handleReset = () => {

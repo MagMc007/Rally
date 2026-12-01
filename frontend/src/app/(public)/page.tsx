@@ -6,6 +6,16 @@ export const metadata: Metadata = {
   title: 'Rally — Event Management & Ticketing in Ethiopia',
   description:
     'Find events, pay with Chapa in birr, and walk in with signed QR codes. Or publish events, track live sales, and collect payouts.',
+  alternates: {
+    canonical: '/',
+  },
+  openGraph: {
+    title: 'Rally — Event Management & Ticketing in Ethiopia',
+    description:
+      'Find events, pay with Chapa in birr, and walk in with signed QR codes.',
+    url: '/',
+    type: 'website',
+  },
 };
 
 /**

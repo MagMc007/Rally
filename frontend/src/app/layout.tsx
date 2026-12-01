@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Archivo, Instrument_Sans, DM_Mono } from "next/font/google";
 import { Providers } from "./providers";
+import { OfflineBanner } from "@/components/shared/OfflineBanner";
 import "./globals.css";
 
 const fontDisplay = Archivo({
@@ -22,10 +23,24 @@ const fontMono = DM_Mono({
   display: "swap",
 });
 
+const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+
 export const metadata: Metadata = {
-  title: "Rally — Event Discovery & Ticketing",
+  metadataBase: new URL(appUrl),
+  title: {
+    default: 'Rally — Event Discovery & Ticketing',
+    template: '%s',
+  },
   description:
-    "Find an event, pay for it from your phone and walk in with a QR code. Host, publish, and manage ticketing and payouts.",
+    'Find an event, pay for it from your phone and walk in with a QR code. Host, publish, and manage ticketing and payouts.',
+  openGraph: {
+    type: 'website',
+    siteName: 'Rally',
+    locale: 'en_US',
+  },
+  twitter: {
+    card: 'summary_large_image',
+  },
 };
 
 export default function RootLayout({
@@ -40,6 +55,7 @@ export default function RootLayout({
       className={`${fontDisplay.variable} ${fontBody.variable} ${fontMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-[var(--bg)] text-[var(--fg)] font-[family-name:var(--font-body)]">
+        <OfflineBanner />
         <Providers>{children}</Providers>
       </body>
     </html>
