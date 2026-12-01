@@ -14,6 +14,7 @@ Rally is a production-grade REST API backend for an end-to-end event management 
 4. [Folder Structure](#folder-structure)
 5. [Running the Application](#running-the-application)
 6. [Testing](#testing)
+7. [Deployment (Docker → GHCR → Azure)](#deployment-docker--ghcr--azure)
 
 ---
 
@@ -346,4 +347,32 @@ npm run test:smtp
 
 # Inspect the live pg-boss job queue (job states, counts, failures)
 npm run queue
+```
+
+---
+
+## Deployment (Docker → GHCR → Azure)
+
+The backend is containerized using a multi-stage [Dockerfile](./Dockerfile) (`node:22-alpine`, non-root `node` user, built-in `/health` check) and [docker-compose.yml](./docker-compose.yml).
+
+### Container Registry & Azure Pipeline
+
+1. **Build & Publish to GHCR:**
+   ```bash
+   docker build -t ghcr.io/<owner>/rally-backend:latest .
+   docker push ghcr.io/<owner>/rally-backend:latest
+   ```
+2. **Deploy to Azure:**
+   Pull the `ghcr.io/<owner>/rally-backend:latest` image into **Azure Container Apps** (or **Azure App Service for Containers**) listening on port `5000` with `/health` configured as the health probe.
+3. **Production Environment Variables (Azure):**
+   - `NODE_ENV=production` and `TRUST_PROXY=1`
+   - `CORS_ORIGINS=https://rally-jet-seven.vercel.app` (exact Vercel origin, never `*` with credentials)
+   - `FRONTEND_URL=https://rally-jet-seven.vercel.app`
+   - `CHAPA_CALLBACK_URL` and `CHAPA_RETURN_URL` pointing to your Azure API and Vercel frontend respectively
+   - Leave `COOKIE_DOMAIN` unset (host-only cookies on Azure) and `COOKIE_SAME_SITE` unset (defaults to `none` with `Secure=true` in production for cross-site Vercel requests)
+
+### Local Container Testing
+
+```bash
+docker compose up -d --build
 ```

@@ -96,9 +96,10 @@ The app runs at [http://localhost:3000](http://localhost:3000).
    - The backend's `CORS_ORIGINS` must include `http://localhost:3000` with `credentials: true`.
    - `localhost:3000` and `localhost:5000` share the `localhost` site, so `SameSite=Lax` cookies work across ports locally. Avoid mixing `127.0.0.1` and `localhost`.
 
-## Production Deployment (Vercel + Azure)
+## Deployment (Vercel)
 
-- Set `NEXT_PUBLIC_API_URL` and `API_URL_INTERNAL` to your Azure API origin (`https://...`), `NEXT_PUBLIC_APP_URL` to your Vercel URL, and `NEXT_PUBLIC_ALLOWED_CHECKOUT_HOSTS=checkout.chapa.co`.
-- Because Vercel and Azure are cross-site, the backend uses `SameSite=None; Secure` (with `TRUST_PROXY=1`), host-only cookies (no `COOKIE_DOMAIN`), and `Origin`/`Referer` CSRF validation.
+- **Hosting:** Deployed on **Vercel** (`frontend/` root directory), connecting cross-site to the containerized Express API hosted on **Azure** (via GHCR).
+- **Environment Variables:** Set `NEXT_PUBLIC_API_URL` and `API_URL_INTERNAL` to your Azure API origin (`https://...`), `NEXT_PUBLIC_APP_URL` to your Vercel URL (`https://rally-jet-seven.vercel.app`), and `NEXT_PUBLIC_ALLOWED_CHECKOUT_HOSTS=checkout.chapa.co`.
+- **Cross-Site Auth & Security:** Because Vercel and Azure are cross-site, the backend uses `SameSite=None; Secure` (with `TRUST_PROXY=1`), host-only cookies (no `COOKIE_DOMAIN`), and `Origin`/`Referer` CSRF validation.
 - See [RUNBOOK.md](./RUNBOOK.md) for incident troubleshooting (cookies/CORS, stuck payment confirmation, camera permissions).
 - See [Decision.md](./Decision.md) for the full architectural decision log.
