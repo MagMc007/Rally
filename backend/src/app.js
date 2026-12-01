@@ -54,6 +54,51 @@ app.use(
   })
 );
 
+// 2b. Origin / Referer CSRF protection for state-changing requests in production
+const CSRF_EXEMPT_PATHS = new Set([
+  '/api/webhooks/chapa',
+  '/api/payouts/webhook',
+  '/api/payments/webhook',
+]);
+
+app.use((req, res, next) => {
+  if (env.NODE_ENV !== 'production') {
+    return next();
+  }
+
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method) || CSRF_EXEMPT_PATHS.has(req.path)) {
+    return next();
+  }
+
+  if (env.corsOriginsList.includes('*')) {
+    return next();
+  }
+
+  let requestOrigin = req.headers.origin;
+  if (!requestOrigin && req.headers.referer) {
+    try {
+      requestOrigin = new URL(req.headers.referer).origin;
+    } catch {
+      requestOrigin = undefined;
+    }
+  }
+
+  if (!requestOrigin) {
+    // Allow non-browser/Bearer requests without Origin/Referer when no auth cookies are attached
+    const hasAuthCookies = Boolean(req.cookies?.access_token || req.cookies?.refresh_token);
+    if (hasAuthCookies) {
+      return next(new ForbiddenError('Cross-site request origin not allowed'));
+    }
+    return next();
+  }
+
+  if (!env.corsOriginsList.includes(requestOrigin)) {
+    return next(new ForbiddenError('Cross-site request origin not allowed'));
+  }
+
+  return next();
+});
+
 // Body parsing with strict size limit and rawBody capture for webhook signature verification
 app.use(
   express.json({

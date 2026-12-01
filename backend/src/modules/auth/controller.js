@@ -1,5 +1,37 @@
+import { env } from '../../config/env.js';
 import { authService } from './service.js';
 import { ValidationError, UnauthorizedError } from '../../utils/errors.js';
+
+/**
+ * Builds consistent cookie attributes for issuing and clearing session cookies.
+ * Defaults to SameSite=None + Secure in production for cross-site (Vercel -> Azure) auth,
+ * and omits `domain` unless COOKIE_DOMAIN is explicitly configured.
+ *
+ * @param {number} [maxAge] Optional cookie max-age in milliseconds
+ * @returns {import('express').CookieOptions}
+ */
+function buildCookieOptions(maxAge) {
+  const isProduction = env.NODE_ENV === 'production';
+  const sameSite = env.COOKIE_SAME_SITE || (isProduction ? 'none' : 'lax');
+
+  const options = {
+    httpOnly: true,
+    // Browsers reject SameSite=None cookies unless Secure=true
+    secure: isProduction || sameSite === 'none',
+    sameSite,
+    path: '/',
+  };
+
+  if (env.COOKIE_DOMAIN) {
+    options.domain = env.COOKIE_DOMAIN;
+  }
+
+  if (maxAge !== undefined) {
+    options.maxAge = maxAge;
+  }
+
+  return options;
+}
 
 /**
  * Attaches access_token and optional refresh_token cookies to the response.
@@ -10,22 +42,14 @@ import { ValidationError, UnauthorizedError } from '../../utils/errors.js';
 function setAuthCookies(res, session) {
   if (!session?.access_token) return;
 
-  const isProduction = process.env.NODE_ENV === 'production';
-  const cookieOptions = {
-    httpOnly: true,
-    secure: isProduction,
-    sameSite: isProduction ? 'strict' : 'lax',
-    path: '/',
-    maxAge: 60 * 60 * 1000, // 1 hour
-  };
-
-  res.cookie('access_token', session.access_token, cookieOptions);
+  res.cookie('access_token', session.access_token, buildCookieOptions(60 * 60 * 1000));
 
   if (session.refresh_token) {
-    res.cookie('refresh_token', session.refresh_token, {
-      ...cookieOptions,
-      maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
-    });
+    res.cookie(
+      'refresh_token',
+      session.refresh_token,
+      buildCookieOptions(30 * 24 * 60 * 60 * 1000)
+    );
   }
 }
 
@@ -108,13 +132,7 @@ export async function refresh(req, res, next) {
       message: 'Session refreshed successfully',
     });
   } catch (error) {
-    const isProduction = process.env.NODE_ENV === 'production';
-    const clearOptions = {
-      httpOnly: true,
-      secure: isProduction,
-      sameSite: isProduction ? 'strict' : 'lax',
-      path: '/',
-    };
+    const clearOptions = buildCookieOptions();
     res.clearCookie('access_token', clearOptions);
     res.clearCookie('refresh_token', clearOptions);
 
@@ -169,13 +187,7 @@ export async function setSession(req, res, next) {
  * Logs out current user by clearing the session cookies
  */
 export async function logout(req, res) {
-  const isProduction = process.env.NODE_ENV === 'production';
-  const cookieOptions = {
-    httpOnly: true,
-    secure: isProduction,
-    sameSite: isProduction ? 'strict' : 'lax',
-    path: '/',
-  };
+  const cookieOptions = buildCookieOptions();
 
   res.clearCookie('access_token', cookieOptions);
   res.clearCookie('refresh_token', cookieOptions);

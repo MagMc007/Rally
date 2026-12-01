@@ -87,6 +87,18 @@ const envSchema = z.object({
 
   // Platform settings
   HOLD_MINUTES: z.coerce.number().default(10),
+
+  // Cross-site auth cookie overrides (optional; leave COOKIE_DOMAIN unset for host-only Azure cookies)
+  COOKIE_SAME_SITE: z
+    .preprocess(
+      (val) => (typeof val === 'string' && val.trim() !== '' ? val.trim().toLowerCase() : undefined),
+      z.enum(['lax', 'strict', 'none']).optional()
+    ),
+  COOKIE_DOMAIN: z
+    .preprocess(
+      (val) => (typeof val === 'string' && val.trim() !== '' ? val.trim() : undefined),
+      z.string().min(1).optional()
+    ),
 });
 
 const parsed = envSchema.safeParse(process.env);
